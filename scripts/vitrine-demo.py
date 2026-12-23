@@ -17,7 +17,7 @@ Pour chaque fiche de data/revision/<chemin>.html :
     fiche qui l'utilise planterait. La progression dure donc le temps de
     la visite.
 Puis écrit hub/demo/revision.json (même format que /api/revision), avec
-les noms des semestres et des UE (semestre.json, ue.json) mais SANS leurs
+les noms des semestres et des UV (semestre.json, ue.json) mais SANS leurs
 liens. Le dossier hub/demo/ est entièrement recréé à chaque fois.
 =======================================================================
 """
@@ -63,7 +63,7 @@ def main(chemins):
         dst = DEMO / "fiches" / f"{c}.html"
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(ajoute_memoire(src.read_text(encoding="utf-8")), encoding="utf-8")
-        # noms du semestre et de l'UE (sans les liens)
+        # noms du semestre et de l'UV (sans les liens)
         for meta in ("semestre.json", "ue.json"):
             for parent in (src.parent, src.parent.parent):
                 if (parent / meta).is_file() and parent != SOURCE:

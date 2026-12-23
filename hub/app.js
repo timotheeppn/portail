@@ -11,7 +11,7 @@
  *   7. Thème jour / nuit
  *   8. Recherche
  *  10. Glisser un lien sur une section pour l'ajouter
- *  11. Onglets Révision et Perso : fiches par semestre et UE, lecteur plein écran
+ *  11. Onglets Révision et Perso : fiches par semestre et UV, lecteur plein écran
  *
  * Règle de sécurité suivie partout : on n'insère JAMAIS du texte venant
  * de l'utilisateur avec innerHTML, toujours avec textContent. Ça empêche
@@ -544,7 +544,7 @@ document.addEventListener("drop", e => { if (!dragFromPage) e.preventDefault(); 
 
 /* ---------- 11. Onglets Révision et Perso -----------------------------
  * Le serveur (hub_server.py) lit data/revision/ et data/perso/, rangés de
- * la même façon : semestres (ou catégories) → UE (ou projets) → fiches.
+ * la même façon : semestres (ou catégories) → UV (ou projets) → fiches.
  * Une fiche est un artefact Claude. Elle est servie par l'AUTRE adresse du
  * serveur et s'ouvre dans un cadre isolé (#ficheFrame) : son code ne peut
  * ni lire ni modifier ta liste de sites. Sa progression est gardée sur le
@@ -561,7 +561,7 @@ const TAB_KEY = "hub-tab";
 const SPACES = {
   revision: {
     id: "revision", api: "/api/revision", demo: "demo/revision.json", demoFiches: "demo/fiches", hash: "fiche", last: "hub-derniere-fiche",
-    label: "Révision", recherche: "Rechercher une fiche ou une UE", vide: "Aucune fiche trouvée.",
+    label: "Révision", recherche: "Rechercher une fiche ou une UV", vide: "Aucune fiche trouvée.",
     genre: "Fiche de révision", tout: "Tout le semestre", titreUe: ue => `${ue.id} · ${ue.nom}`, parties: true,
     foot: "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.",
     footDemo: "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.",
@@ -606,7 +606,6 @@ function setView(v) {
   for (const t of ORDER) $(TAB_ID[t]).setAttribute("aria-selected", String(view === t));
   const sp = SPACES[view];
   if (before !== view) setEditing(false);
-  document.body.classList.toggle("lecture-seule", !!sp && !sp.editable);
   search.placeholder = sp ? sp.recherche : "Rechercher un site";
   search.setAttribute("aria-label", sp ? sp.recherche : "Rechercher un site");
   $("#foot").textContent = sp ? sp.foot : FOOT_NORMAL;
@@ -677,7 +676,7 @@ addEventListener("wheel", e => {
   if (next !== view) setView(next);
 }, { passive: false });
 
-/** Toutes les fiches d'un espace, avec leur UE (null pour une fiche de tout le semestre). */
+/** Toutes les fiches d'un espace, avec leur UV (null pour une fiche de tout le semestre). */
 function allFiches(sp) {
   return sp.tree.semestres.flatMap(s => [...s.fiches.map(f => ({ f, ue: null })),
                                          ...s.ues.flatMap(ue => ue.fiches.map(f => ({ f, ue })))]);
@@ -685,8 +684,8 @@ function allFiches(sp) {
 
 /**
  * Tuile d'une fiche : un lien vers #fiche/<chemin> (ou #perso/…), ouvert
- * dans le lecteur. Sous le titre : l'UE (dans « Reprendre ») ou le début
- * du résumé (ailleurs, l'UE est déjà dans le titre de la section), précédé
+ * dans le lecteur. Sous le titre : l'UV (dans « Reprendre ») ou le début
+ * du résumé (ailleurs, l'UV est déjà dans le titre de la section), précédé
  * de la date de mise à jour pour une copie d'artefact.
  */
 function ficheCell(sp, f, ue, showUe) {
@@ -700,7 +699,7 @@ function ficheCell(sp, f, ue, showUe) {
   const sub = showUe ? (ue ? sp.titreUe(ue) : sp.tout)
     : [f.maj && `Mis à jour le ${U.dateFr(f.maj)}`, f.resume || (!f.maj && sp.genre)].filter(Boolean).join(" · ");
   txt.append(el("div", "name", f.titre), el("div", "sub", sub));
-  const ico = el("div", "ico", ue ? ue.id.slice(0, 4) : "★");
+  const ico = el("div", "ico", ue ? ue.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 4) : "★");
   ico.setAttribute("aria-hidden", "true");
   a.append(ico, txt);
   a.addEventListener("click", e => {
@@ -794,7 +793,7 @@ function renderSpace(sp) {
   if (view === sp.id) filterSpace();
 }
 
-/** Recherche dans l'onglet de fiches affiché (titre, résumé, UE). */
+/** Recherche dans l'onglet de fiches affiché (titre, résumé, UV). */
 function filterSpace() {
   const q = search.value.trim().toLowerCase();
   let found = 0;
@@ -831,7 +830,7 @@ function loadFrame(url) {
 
 function openFiche(sp, chemin) {
   const x = allFiches(sp).find(y => y.f.chemin === chemin);
-  const url = x && U.ficheUrl(sp.tree.base, chemin);
+  const url = x && U.ficheUrl(sp.tree.base, x.f.fichier || chemin);   // fichier : fiche déplacée dans la démo
   if (!url) return closeFiche();
   setView(sp.id);
   openSpace = sp;
@@ -901,7 +900,8 @@ async function loadSpace(sp) {
   const t = d && U.validateRevision(d);
   if (!t || !t.base || !t.semestres.some(s => s.fiches.length || s.ues.some(u => u.fiches.length || u.liens.length))) return;
   sp.tree = t;
-  sp.editable = !demo;
+  sp.editable = true;
+  sp.demo = demo;
   if (demo) sp.foot = sp.footDemo;
   $(TAB_ID[sp.id]).hidden = false;
   document.body.classList.add("has-tabs");
@@ -923,11 +923,17 @@ Promise.all(Object.values(SPACES).map(loadSpace)).then(() => {
  * qui range les dossiers : le changement se voit sur tous les appareils.
  * La copie d'un nouvel artefact arrive avec la mise à jour suivante
  * (tâche planifiée du PC, scripts/maj-perso.py) : en attendant, sa tuile
- * ouvre l'original sur claude.ai. Pas de crayon dans la démo (vitrine).
+ * ouvre l'original sur claude.ai. Dans la démo (vitrine, sans serveur), le
+ * crayon marche aussi, dans le navigateur (U.applyEdit), le temps de la visite.
  */
 const editingSpace = () => document.body.classList.contains("editing") && view !== "sites" && SPACES[view]?.editable;
 
 async function editSpace(sp, op) {
+  if (sp.demo) {                                   // démo : dans le navigateur, le temps de la visite
+    const r = U.applyEdit(sp.tree, op);
+    if (!r.erreur) renderSpace(sp);
+    return r;
+  }
   try {
     const r = await fetch(`/api/espace/${sp.id}`, {
       method: "POST", body: JSON.stringify(op),
@@ -964,7 +970,9 @@ function spaceBar(sp) {
   bar.append(
     button("btn primary", "+ Ajouter", "Ajouter un artefact ou un lien", () => openAdd(sp, null)),
     button("btn", "+ Nouveau groupe", "Créer un groupe", () => openGroup(sp, null)),
-    el("p", null, "Une copie d'artefact arrive à la prochaine mise à jour (toutes les 3 h en journée, quand le PC est allumé)."),
+    el("p", null, sp.demo
+      ? "Démo : tes changements restent le temps de la visite. Chez toi, ils sont gardés sur ton serveur, et une copie d'artefact arrive à la mise à jour suivante."
+      : "Une copie d'artefact arrive à la prochaine mise à jour (toutes les 3 h en journée, quand le PC est allumé)."),
   );
   return bar;
 }

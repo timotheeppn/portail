@@ -23,18 +23,18 @@ Contrastes mesurés (WCAG AA ≥ 4,5:1) :
 
 ## Règles
 
-- **Polices** : Geist pour le texte, Geist Mono pour les codes d'UE. Elles sont auto-hébergées dans `hub/fonts/` (licence OFL), sans appel réseau.
+- **Polices** : Geist pour le texte, Geist Mono pour les codes d'UV. Elles sont auto-hébergées dans `hub/fonts/` (licence OFL), sans appel réseau.
 - **Sites** : une grille d'icônes comme un écran d'accueil.
   - Le logo fait 56 px sur une pastille, le nom est dessous (2 lignes au plus).
   - La description n'est plus affichée. Elle reste lue par les lecteurs d'écran, trouvée par la recherche et visible au survol.
   - Un site sans adresse est estompé.
-- **Fiches de révision** : des cartes en ligne, parce que les titres sont longs. Le code de l'UE est dans la pastille, le résumé dessous.
+- **Fiches de révision** : des cartes en ligne, parce que les titres sont longs. Le code de l'UV est dans la pastille, le résumé dessous.
 - **Rangement (cartes)** :
   - chaque section est une carte, avec son titre, un filet et ses icônes ;
   - les cartes s'alignent en rangées, et celles d'une même rangée ont la même hauteur (grille CSS, `minmax(380px, 1fr)`) ;
   - une section de plus de 8 sites (classe `large`) prend deux cartes de large dès 900 px ;
   - `grid-auto-flow: dense` bouche les trous avec les petites sections ;
-  - dans Révision, l'ordre est gardé (pas de `dense`) : Reprendre, puis le semestre et ses UE. Les fiches sont en lignes dans la carte de leur UE.
+  - dans Révision, l'ordre est gardé (pas de `dense`) : Reprendre, puis le semestre et ses UV. Les fiches sont en lignes dans la carte de leur UV.
 - **Espace** :
   - la page prend toute la largeur, jusqu'à 1760 px ;
   - pas de date ni d'heure, pour garder l'espace aux sites ;

@@ -463,12 +463,12 @@ class FichesHttpTests(unittest.TestCase):
 
     def test_edit_and_catalogue_http(self):
         """Le crayon passe par le Hub (pas par l'adresse des fiches), avec X-Hub."""
-        body = json.dumps({"op": "nouveau-groupe", "categorie": "GI03", "nom": "Nouvelle UE"}).encode()
+        body = json.dumps({"op": "nouveau-groupe", "categorie": "GI03", "nom": "Nouvelle UV"}).encode()
         self.assertEqual(self.req(self.hport, "/api/espace/revision", "POST", body)[0], 403)        # sans X-Hub
         h = {"X-Hub": "1", "Content-Type": "application/json"}
         code, res = self.req(self.hport, "/api/espace/revision", "POST", body, h)
         self.assertEqual(code, 200)
-        self.assertEqual(json.loads(res)["groupe"], "NOUVELLE-UE")
+        self.assertEqual(json.loads(res)["groupe"], "NOUVELLE-UV")
         self.assertEqual(self.req(self.hport, "/api/espace/revision", "POST", b'{"op": "x"}', h)[0], 400)
         self.assertIn(self.req(self.fport, "/api/espace/revision", "POST", body, h)[0], (404, 501))  # pas par les fiches
         self.assertEqual(self.req(self.hport, "/api/catalogue")[0], 200)

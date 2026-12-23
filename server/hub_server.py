@@ -21,10 +21,10 @@ Adresses du Hub :
   /api/ping            -> "ok" (sert à savoir si le serveur tourne)
   /api/data      GET   -> sites et sections enregistrés
   /api/data      PUT   -> enregistre les sites et sections
-  /api/revision  GET   -> l'arbre semestres → UE → fiches
+  /api/revision  GET   -> l'arbre semestres → UV → fiches
 
 Adresses des fiches :
-  /<semestre>[/<UE>]/<fiche>.html       -> la fiche, avec hub-store.js
+  /<semestre>[/<UV>]/<fiche>.html       -> la fiche, avec hub-store.js
   /hub-store.js                         -> garde la progression sur le serveur
   /api/progression/<chemin>       PUT   -> enregistre la progression d'une fiche
 
@@ -171,7 +171,7 @@ def _attente(espace, groupe):
 
 
 def scan_revision(root=None):
-    """Semestres → UE → fiches, lu dans les dossiers (rien à tenir à jour)."""
+    """Semestres → UV → fiches, lu dans les dossiers (rien à tenir à jour)."""
     root = root or REVISION_DIR
     espace = "perso" if root == PERSO_DIR else "revision"
     if not root.is_dir():
@@ -191,7 +191,7 @@ def scan_revision(root=None):
 
 
 def fiche_path_ok(chemin):
-    """« semestre/fiche » ou « semestre/UE/fiche », sans rien de piégé."""
+    """« semestre/fiche » ou « semestre/UV/fiche », sans rien de piégé."""
     parts = chemin.split("/")
     return 2 <= len(parts) <= 3 and all(NAME.match(p) for p in parts)
 

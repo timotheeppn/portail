@@ -247,10 +247,9 @@ body.has-tabs .tabs { display: flex; }
 .espace { display: none; }
 body[data-view="revision"] #revision, body[data-view="perso"] #perso { display: grid; }
 body:is([data-view="revision"], [data-view="perso"]) :is(#sections, .toolbar) { display: none !important; }
-body.lecture-seule #editBtn { display: none; }   /* démo (vitrine) : rien à modifier */
 .semtitle { font-size: 24px; font-weight: 650; letter-spacing: -.02em; margin: 8px 0 0; }
-/* Fiches : en lignes dans la carte de l'UE (les titres sont longs),
-   code de l'UE dans la pastille. Une fiche seule prend toute la largeur. */
+/* Fiches : en lignes dans la carte de l'UV (les titres sont longs),
+   code de l'UV dans la pastille. Une fiche seule prend toute la largeur. */
 .espace { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); grid-auto-flow: row; } /* l'ordre compte : Reprendre, puis le semestre */
 #perso { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); grid-auto-flow: row dense; } /* une mosaïque, comme les sites */
 .espace .grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px; }

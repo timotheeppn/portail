@@ -243,7 +243,7 @@ test("ficheUrl : adresse d'une fiche, refusée si le chemin est piégé", () => 
   assert.equal(U.ficheUrl(null, "GI03/AI03/a"), null);
 });
 
-test("ficheText : la recherche porte sur le titre, le résumé et l'UE", () => {
+test("ficheText : la recherche porte sur le titre, le résumé et l'UV", () => {
   const ue = REV.semestres[0].ues[0];
   const t = U.ficheText(ue.fiches[0], ue);
   for (const q of ["fiche a", "mccabe", "ai03", "tests"]) assert.ok(t.includes(q), q);
@@ -463,12 +463,59 @@ test("validateRevision : les copies à venir (claude.ai seulement) sont gardées
   assert.deepEqual(U.validateRevision({ fiches: "https://h", semestres: [{ id: "S", ues: [{ id: "U" }] }] }).semestres[0].ues[0].attente, []);
 });
 
-test("crayon des onglets : passe par l'API du serveur, jamais en démo", () => {
-  const app = read("app.js"), html = read("index.html"), css = read("style.css");
+test("crayon des onglets : l'API du serveur, ou dans le navigateur pour la démo", () => {
+  const app = read("app.js"), html = read("index.html");
   assert.match(app, /fetch\(`\/api\/espace\/\$\{sp\.id\}`, \{\s*method: "POST"/);
   assert.match(app, /"X-Hub": "1"/);
-  assert.match(app, /sp\.editable = !demo/);
-  assert.match(css, /body\.lecture-seule #editBtn \{ display: none/);
+  assert.match(app, /if \(sp\.demo\) \{[^}]*U\.applyEdit\(sp\.tree, op\)/);   // démo : rien n'est envoyé
   for (const id of ["itemDlg", "addDlg", "grpDlg"]) assert.match(html, new RegExp(`<dialog id="${id}"`), id);
   assert.match(html, /name="mode" value="copie" checked/);
+});
+
+/* ---------- applyEdit : le crayon de la démo (sans serveur) ----------- */
+
+const arbre = () => U.validateRevision({ fiches: "https://h.exemple/demo/perso", semestres: [
+  { id: "1-PROJETS", nom: "Projets", ues: [
+    { id: "RECETTES", nom: "Recettes", fiches: [{ chemin: "1-PROJETS/RECETTES/carte", titre: "Carte" }],
+      liens: [{ titre: "Maquette", url: "https://claude.ai/artifacts" }] },
+    { id: "CLUB", nom: "Club", fiches: [], attente: [{ titre: "Calendrier", url: "https://claude.ai/artifacts" }] }] }] });
+
+test("applyEdit : groupes et catégories", () => {
+  const t = arbre();
+  assert.equal(U.applyEdit(t, { op: "nouveau-groupe", categorie: "1-PROJETS", nom: "Mes idées" }).groupe, "MES-IDEES");
+  assert.equal(U.applyEdit(t, { op: "nouveau-groupe", categorie: "1-PROJETS", nom: "Mes idées" }).groupe, "MES-IDEES-2");
+  assert.equal(U.applyEdit(t, { op: "nouvelle-categorie", nom: "Lectures" }).categorie, "2-LECTURES");
+  U.applyEdit(t, { op: "renommer-groupe", categorie: "1-PROJETS", groupe: "CLUB", nom: "Club de course" });
+  assert.equal(t.semestres[0].ues[1].nom, "Club de course");
+  assert.match(U.applyEdit(t, { op: "supprimer-groupe", categorie: "1-PROJETS", groupe: "CLUB" }).erreur, /pas vide/);
+  assert.deepEqual(U.applyEdit(t, { op: "supprimer-groupe", categorie: "1-PROJETS", groupe: "MES-IDEES" }), {});
+  assert.ok(!t.semestres[0].ues.some(u => u.id === "MES-IDEES"));
+});
+
+test("applyEdit : renommer, déplacer (la page reste trouvable), supprimer", () => {
+  const t = arbre();
+  U.applyEdit(t, { op: "renommer", chemin: "1-PROJETS/RECETTES/carte", titre: "Ma carte" });
+  const r = U.applyEdit(t, { op: "deplacer", chemin: "1-PROJETS/RECETTES/carte", vers: "1-PROJETS/CLUB" });
+  assert.equal(r.chemin, "1-PROJETS/CLUB/carte");
+  const f = t.semestres[0].ues[1].fiches[0];
+  assert.equal(f.titre, "Ma carte");
+  assert.equal(U.ficheUrl(t.base, f.fichier || f.chemin), "https://h.exemple/demo/perso/1-PROJETS/RECETTES/carte.html"); // le fichier n'a pas bougé
+  U.applyEdit(t, { op: "deplacer", lien: { groupe: "1-PROJETS/RECETTES", url: "https://claude.ai/artifacts" }, vers: "1-PROJETS/CLUB" });
+  assert.equal(t.semestres[0].ues[1].liens[0].titre, "Maquette");
+  U.applyEdit(t, { op: "supprimer", attente: "https://claude.ai/artifacts" });
+  U.applyEdit(t, { op: "supprimer", chemin: "1-PROJETS/CLUB/carte" });
+  assert.deepEqual(t.semestres[0].ues[1].fiches, []);
+  assert.deepEqual(t.semestres[0].ues[1].attente, []);
+  assert.ok(U.applyEdit(t, { op: "deplacer", chemin: "1-PROJETS/CLUB/absente", vers: "1-PROJETS/RECETTES" }).erreur);
+});
+
+test("applyEdit : ajouter une copie (claude.ai seulement) ou un lien", () => {
+  const t = arbre();
+  U.applyEdit(t, { op: "ajouter", url: "https://claude.ai/artifact/abc123", vers: "1-PROJETS/CLUB", mode: "copie", titre: "Plan" });
+  assert.deepEqual(t.semestres[0].ues[1].attente.at(-1), { titre: "Plan", url: "https://claude.ai/artifact/abc123" });
+  assert.ok(U.applyEdit(t, { op: "ajouter", url: "https://evil.com/x", vers: "1-PROJETS/CLUB", mode: "copie" }).erreur);
+  assert.ok(U.applyEdit(t, { op: "ajouter", url: "javascript:alert(1)", vers: "1-PROJETS/CLUB", mode: "lien" }).erreur);
+  U.applyEdit(t, { op: "ajouter", url: "https://www.vercel.com/", vers: "1-PROJETS/CLUB", mode: "lien" });
+  assert.equal(t.semestres[0].ues[1].liens.at(-1).titre, "vercel.com");
+  assert.ok(U.applyEdit(t, { op: "inconnue" }).erreur);
 });

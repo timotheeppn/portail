@@ -174,7 +174,7 @@
 
   /* ---------- Onglet Révision ---------------------------------------- */
 
-  /** Chemin d'une fiche : « semestre/fiche » ou « semestre/UE/fiche ». */
+  /** Chemin d'une fiche : « semestre/fiche » ou « semestre/UV/fiche ». */
   const CHEMIN = /^[A-Za-z0-9][A-Za-z0-9_-]*(\/[A-Za-z0-9][A-Za-z0-9_-]*){1,2}$/;
 
   /**
@@ -212,6 +212,119 @@
     };
   }
 
+  /** « Développement perso ! » -> « developpement-perso » (en majuscules : DEVELOPPEMENT-PERSO). */
+  function slugify(texte, upper) {
+    const t = String(texte).normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+    return upper ? t.toUpperCase() : t.toLowerCase();
+  }
+
+  /**
+   * Le crayon des onglets Révision et Perso, appliqué dans le navigateur :
+   * c'est celui de la démo (vitrine sans serveur), où les changements durent
+   * le temps de la visite. Mêmes actions et mêmes refus que le serveur
+   * (hub_server.py, edit). Modifie `tree` (déjà vérifié par validateRevision)
+   * et renvoie le résultat, ou { erreur }.
+   */
+  function applyEdit(tree, op) {
+    const sems = tree.semestres;
+    const sem = id => sems.find(s => s.id === id);
+    const groupe = rel => { const [s, u] = String(rel || "").split("/"); return sem(s)?.ues.find(x => x.id === u); };
+    const libre = (ids, base) => { let id = base, i = 2; while (ids.includes(id)) id = `${base}-${i++}`; return id; };
+    const nom = () => String(op.nom || "").trim().slice(0, 80);
+    const fiche = chemin => {
+      for (const s of sems) for (const liste of [s.fiches, ...s.ues.map(u => u.fiches)]) {
+        const i = liste.findIndex(f => f.chemin === chemin);
+        if (i >= 0) return { liste, i, f: liste[i] };
+      }
+      return null;
+    };
+    const retireLien = l => {
+      const g = groupe(l?.groupe), i = g ? g.liens.findIndex(x => x.url === l.url) : -1;
+      return i < 0 ? null : g.liens.splice(i, 1)[0];
+    };
+    switch (op?.op) {
+      case "nouvelle-categorie": {
+        if (!nom()) return { erreur: "nom vide" };
+        const nums = sems.map(s => /^(\d+)-/.exec(s.id)).filter(Boolean).map(m => +m[1]);
+        let base = slugify(nom(), true) || "CATEGORIE";
+        if (nums.length) base = `${Math.max(...nums) + 1}-${base}`;
+        const id = libre(sems.map(s => s.id), base);
+        sems.push({ id, nom: nom(), fiches: [], ues: [] });
+        return { categorie: id };
+      }
+      case "nouveau-groupe": {
+        const s = sem(op.categorie);
+        if (!s || !nom()) return { erreur: "catégorie ou nom invalide" };
+        const id = libre(s.ues.map(u => u.id), slugify(nom(), true) || "GROUPE");
+        s.ues.push({ id, nom: nom(), fiches: [], liens: [], attente: [] });
+        return { groupe: id };
+      }
+      case "renommer-categorie": { const s = sem(op.categorie); if (!s || !nom()) return { erreur: "invalide" }; s.nom = nom(); return {}; }
+      case "renommer-groupe": { const g = groupe(`${op.categorie}/${op.groupe}`); if (!g || !nom()) return { erreur: "invalide" }; g.nom = nom(); return {}; }
+      case "supprimer-groupe": {
+        const s = sem(op.categorie), g = groupe(`${op.categorie}/${op.groupe}`);
+        if (!g) return { erreur: "groupe introuvable" };
+        if (g.fiches.length || g.liens.length || g.attente.length) return { erreur: "le groupe n'est pas vide" };
+        s.ues.splice(s.ues.indexOf(g), 1);
+        return {};
+      }
+      case "renommer": {
+        const x = fiche(op.chemin);
+        if (!x) return { erreur: "fiche introuvable" };
+        if (String(op.titre || "").trim()) x.f.titre = String(op.titre).trim().slice(0, 120);
+        return {};
+      }
+      case "deplacer": {
+        const [cs, cu] = String(op.vers || "").split("/");
+        const dest = cu ? groupe(op.vers) : sem(cs);
+        if (!dest) return { erreur: "dossier introuvable" };
+        if (op.lien) {
+          if (!cu) return { erreur: "un lien va dans un groupe" };
+          const l = retireLien(op.lien);
+          if (!l) return { erreur: "lien introuvable" };
+          dest.liens.push(l);
+          return {};
+        }
+        const x = fiche(op.chemin);
+        if (!x) return { erreur: "fiche introuvable" };
+        const nouveau = `${op.vers}/${x.f.chemin.split("/").pop()}`;
+        if (fiche(nouveau)) return { erreur: "une fiche du même nom est déjà là" };
+        x.liste.splice(x.i, 1);
+        x.f.fichier = x.f.fichier || x.f.chemin;        // la page, elle, ne bouge pas
+        x.f.chemin = nouveau;
+        dest.fiches.push(x.f);
+        return { chemin: nouveau };
+      }
+      case "supprimer": {
+        if (op.lien) return retireLien(op.lien) ? {} : { erreur: "lien introuvable" };
+        if (op.attente) {
+          for (const s of sems) for (const u of s.ues) u.attente = u.attente.filter(a => a.url !== op.attente);
+          return {};
+        }
+        const x = fiche(op.chemin);
+        if (!x) return { erreur: "fiche introuvable" };
+        x.liste.splice(x.i, 1);
+        return {};
+      }
+      case "ajouter": {
+        const g = groupe(op.vers), url = String(op.url || "").trim(), titre = String(op.titre || "").trim().slice(0, 120);
+        if (!g) return { erreur: "groupe introuvable" };
+        if (op.mode === "lien") {
+          if (!/^https?:\/\/\S+$/.test(url)) return { erreur: "adresse invalide" };
+          g.liens.push({ titre: titre || hostOf(url).replace(/^www\./, ""), url });
+          return {};
+        }
+        if (!/^https:\/\/claude\.ai\//.test(url)) return { erreur: "une copie demande un lien d'artefact claude.ai" };
+        if (sems.some(s => s.ues.some(u => u.attente.some(a => a.url === url) || u.fiches.some(f => f.source === url))))
+          return { erreur: "cet artefact est déjà dans le Portail" };
+        g.attente.push({ titre: titre || "Artefact", url });
+        return {};
+      }
+      default: return { erreur: "action inconnue" };
+    }
+  }
+
   /** Onglet voisin dans le sens du geste (+1 : vers la droite), sans dépasser les bords. */
   function nextTab(list, current, dir) {
     const i = list.indexOf(current);
@@ -230,7 +343,7 @@
     return base && CHEMIN.test(String(chemin)) ? `${base}/${chemin}.html` : null;
   }
 
-  /** Texte où chercher une fiche (en minuscules) : titre, résumé, code et nom de l'UE. */
+  /** Texte où chercher une fiche (en minuscules) : titre, résumé, code et nom de l'UV. */
   function ficheText(f, ue) {
     return `${f.titre} ${f.resume || ""} ${ue ? `${ue.id} ${ue.nom}` : ""}`.toLowerCase();
   }
@@ -250,7 +363,7 @@
   }
 
   const api = { COLORS, COLOR_NAMES, MAX, normalizeUrl, isWeb, hostOf, iconDomains, needsCheck, matches, keepIcon, validateData, nameFromUrl, linkFromDrop,
-                validateRevision, ficheUrl, ficheText, sandboxFor, nextTab, dateFr };
+                validateRevision, ficheUrl, ficheText, sandboxFor, nextTab, dateFr, slugify, applyEdit };
 
   // Export : Node (tests) ou navigateur (variable globale HubUtils)
   if (typeof module !== "undefined" && module.exports) module.exports = api;
