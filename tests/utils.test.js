@@ -321,12 +321,24 @@ test("mode démo : sans serveur, l'onglet Révision lit demo/revision.json", () 
 
 /* ---------- Onglet Perso ---------------------------------------------- */
 
-test("Perso : jamais dans la vitrine (pas de démo, rien dans hub/demo)", () => {
+test("Perso dans la vitrine : seulement la démo factice de hub/demo, jamais data/perso", () => {
   const app = read("app.js");
-  assert.match(app, /api: "\/api\/perso", demo: null/);
-  assert.doesNotMatch(app, /demo\/perso/);
-  assert.ok(!fs.readdirSync(path.join(__dirname, "../hub/demo")).some(f => /perso/i.test(f)));
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../scripts/vitrine-demo.py"), "utf8"), /data\/perso|"perso"/);
+  assert.match(app, /api: "\/api\/perso", demo: "demo\/perso\.json", demoFiches: "demo\/perso"/);
+  for (const f of ["vitrine-demo.py", "vitrine-perso.py"]) {
+    const t = fs.readFileSync(path.join(__dirname, "../scripts", f), "utf8");
+    assert.doesNotMatch(t, /data"\s*\/\s*"perso|data\/perso|PERSO_DIR/, f);           // le vrai Perso n'est jamais lu
+  }
+  const demo = JSON.parse(fs.readFileSync(path.join(__dirname, "../hub/demo/perso.json"), "utf8"));
+  const r = U.validateRevision({ ...demo, fiches: "https://exemple/demo/perso" });
+  const fiches = r.semestres.flatMap(s => s.ues.flatMap(u => u.fiches));
+  assert.ok(fiches.length >= 5);
+  for (const f of fiches) {
+    assert.ok(f.source && f.maj, f.chemin);                                     // chaque copie montre son original et sa date
+    assert.ok(fs.existsSync(path.join(__dirname, "../hub/demo/perso", f.chemin + ".html")), f.chemin);
+  }
+  assert.ok(r.semestres.some(s => s.ues.some(u => u.attente.length)));       // la mécanique « copie à venir » se voit
+  assert.match(fs.readFileSync(path.join(__dirname, "../hub/demo/perso/0-GUIDE/PERSO/comment-ca-marche.html"), "utf8"),
+               /source vivante/);
 });
 
 test("Perso : 3e onglet et son panneau, cachés tant qu'il n'y a rien", () => {
@@ -363,7 +375,8 @@ test("validateRevision : garde l'original (https) et la date d'une copie, rejett
 test("code copiable : aucun nom de machine ni chemin perso dans le code publié", () => {
   const files = ["hub/app.js", "hub/utils.js", "hub/index.html", "hub/style.css", "hub/sites.js",
                  "server/hub_server.py", "server/hub-store.js", "scripts/hub-launch.sh", "scripts/installer.sh",
-                 "scripts/portail.desktop", "scripts/portail-serveur.desktop", "scripts/revision-import.sh", "docs/design.md"];
+                 "scripts/portail.desktop", "scripts/portail-serveur.desktop", "scripts/revision-import.sh", "docs/design.md",
+                 "scripts/vitrine-perso.py", "hub/demo/perso.json"];
   for (const f of files) {
     const t = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     assert.doesNotMatch(t, /\/home\/[a-z]|tail[0-9a-f]{6}\.ts\.net|@gmail\.com|utc\.fr/i, f); // chemin perso, nom de tailnet, mail, école

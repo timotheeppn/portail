@@ -554,23 +554,26 @@ document.addEventListener("drop", e => { if (!dragFromPage) e.preventDefault(); 
  * #perso/<chemin> (Perso) : le bouton retour (ou le geste retour de
  * l'iPad) referme le lecteur, et « Reprendre » rouvre la dernière fiche.
  *
- * Perso n'a pas de démo : sans serveur (la vitrine), l'onglet n'existe pas.
+ * Sans serveur (la vitrine), chaque onglet lit sa démo dans hub/demo/ : des
+ * fiches d'exemple, et pour Perso des projets factices (scripts/vitrine-perso.py).
  */
 const TAB_KEY = "hub-tab";
 const SPACES = {
   revision: {
-    id: "revision", api: "/api/revision", demo: "demo/revision.json", hash: "fiche", last: "hub-derniere-fiche",
+    id: "revision", api: "/api/revision", demo: "demo/revision.json", demoFiches: "demo/fiches", hash: "fiche", last: "hub-derniere-fiche",
     label: "Révision", recherche: "Rechercher une fiche ou une UE", vide: "Aucune fiche trouvée.",
     genre: "Fiche de révision", tout: "Tout le semestre", titreUe: ue => `${ue.id} · ${ue.nom}`, parties: true,
     foot: "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.",
+    footDemo: "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.",
     footEdit: "Mode édition : clique sur une fiche pour la renommer, la déplacer ou la supprimer. Re-clique sur le crayon pour terminer.",
     tree: null, editable: false,
   },
   perso: {
-    id: "perso", api: "/api/perso", demo: null, hash: "perso", last: "hub-dernier-perso",
+    id: "perso", api: "/api/perso", demo: "demo/perso.json", demoFiches: "demo/perso", hash: "perso", last: "hub-dernier-perso",
     label: "Perso", recherche: "Rechercher un document ou un projet", vide: "Aucun document trouvé.",
     genre: "Document", tout: "Divers", titreUe: ue => ue.nom, parties: false,  // une seule mosaïque de cartes
     foot: "Tes artefacts Claude, copiés ici et remis à jour quand ils changent sur claude.ai.",
+    footDemo: "Démo : des projets factices. Chez toi, ce sont des copies de tes artefacts Claude, remises à jour toutes seules : lis « Comment ça marche ».",
     footEdit: "Mode édition : clique sur un document pour le renommer, le déplacer ou le supprimer. Re-clique sur le crayon pour terminer.",
     tree: null, editable: false,
   },
@@ -893,13 +896,13 @@ async function loadSpace(sp) {
   let d = await fetchJson(sp.api), demo = false;
   if (!d && sp.demo) {
     d = await fetchJson(sp.demo);
-    if (d) { demo = true; d.fiches = new URL("demo/fiches", location.href).href; }
+    if (d) { demo = true; d.fiches = new URL(sp.demoFiches, location.href).href; }
   }
   const t = d && U.validateRevision(d);
   if (!t || !t.base || !t.semestres.some(s => s.fiches.length || s.ues.some(u => u.fiches.length || u.liens.length))) return;
   sp.tree = t;
   sp.editable = !demo;
-  if (demo) sp.foot = "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.";
+  if (demo) sp.foot = sp.footDemo;
   $(TAB_ID[sp.id]).hidden = false;
   document.body.classList.add("has-tabs");
   renderSpace(sp);

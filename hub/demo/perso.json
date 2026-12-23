@@ -1,0 +1,117 @@
+{
+ "semestres": [
+  {
+   "id": "0-GUIDE",
+   "nom": "Mode d'emploi",
+   "fiches": [],
+   "ues": [
+    {
+     "id": "PERSO",
+     "nom": "Comment ça marche",
+     "fiches": [
+      {
+       "chemin": "0-GUIDE/PERSO/comment-ca-marche",
+       "titre": "Comment l'onglet Perso reste à jour",
+       "resume": "Pourquoi le Portail garde ses propres copies d'artefacts Claude, et comment une tâche planifiée les tient à jour.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-23"
+      }
+     ],
+     "liens": [],
+     "attente": []
+    }
+   ]
+  },
+  {
+   "id": "1-PROJETS",
+   "nom": "Projets",
+   "fiches": [],
+   "ues": [
+    {
+     "id": "RECETTES",
+     "nom": "Appli de recettes",
+     "fiches": [
+      {
+       "chemin": "1-PROJETS/RECETTES/carte",
+       "titre": "Appli de recettes : carte du projet",
+       "resume": "Carte d'une petite appli web de recettes : écrans, données, idées et prochaines étapes.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-21"
+      },
+      {
+       "chemin": "1-PROJETS/RECETTES/plan-mobile",
+       "titre": "Appli de recettes : plan de la version mobile",
+       "resume": "Plan en quatre étapes pour adapter l'appli au téléphone : barre d'onglets, mode hors ligne, tests.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-18"
+      }
+     ],
+     "liens": [
+      {
+       "titre": "Maquette des écrans (Design)",
+       "url": "https://claude.ai/artifacts"
+      }
+     ],
+     "attente": []
+    },
+    {
+     "id": "CLUB",
+     "nom": "Site du club de course",
+     "fiches": [
+      {
+       "chemin": "1-PROJETS/CLUB/plan-site",
+       "titre": "Site du club de course : plan",
+       "resume": "Plan du site d'un club de course à pied : pages, calendrier des sorties, inscriptions.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-15"
+      }
+     ],
+     "liens": [],
+     "attente": [
+      {
+       "titre": "Calendrier des courses 2027",
+       "url": "https://claude.ai/artifacts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2-PC",
+   "nom": "Mon PC",
+   "fiches": [],
+   "ues": [
+    {
+     "id": "UBUNTU",
+     "nom": "Ubuntu",
+     "fiches": [
+      {
+       "chemin": "2-PC/UBUNTU/ma-config",
+       "titre": "Mon Ubuntu : thème, dock et commandes",
+       "resume": "Ce qui a été changé sur l'ordinateur : thème, dock, logiciels installés, et les commandes pour revenir en arrière.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-12"
+      }
+     ],
+     "liens": [],
+     "attente": []
+    },
+    {
+     "id": "OUTILS",
+     "nom": "Outils de dev",
+     "fiches": [
+      {
+       "chemin": "2-PC/OUTILS/raccourcis-git",
+       "titre": "Mes raccourcis Git",
+       "resume": "Les commandes Git utilisées au quotidien, avec un exemple pour chacune.",
+       "source": "https://claude.ai/artifacts",
+       "maj": "2026-12-08"
+      }
+     ],
+     "liens": [],
+     "attente": []
+    }
+   ]
+  }
+ ]
+}

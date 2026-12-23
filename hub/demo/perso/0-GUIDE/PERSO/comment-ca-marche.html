@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta name="hub:source" content="https://claude.ai/artifacts"><meta name="hub:maj" content="2026-12-23"><meta name="claude:search" content="Pourquoi le Portail garde ses propres copies d&#x27;artefacts Claude, et comment une tâche planifiée les tient à jour."><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment l&#x27;onglet Perso reste à jour</title>
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#f7f7f9,#0e0e10);--surface:light-dark(#fff,#151518);--texte:light-dark(#18181b,#f4f4f5);
+--doux:light-dark(#52525b,#8b8b94);--bord:light-dark(rgba(24,24,27,.1),rgba(255,255,255,.08));--accent:light-dark(#4f5bc4,#d4a373)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+.origine{font-size:13px;color:var(--doux);margin:0 0 18px}
+.origine a{color:var(--accent)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bord)}
+h3,h4,h5,h6{font-size:18px;margin:24px 0 8px}
+p,li{max-width:72ch}
+a{color:var(--accent)}
+code{font:.92em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);border:1px solid var(--bord);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.tableau{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--bord);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:650}
+img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--bord);background:#fff}
+.legende{font-size:14px;color:var(--doux);margin-top:4px}
+</style>
+</head><body><main>
+<p class="origine">Copie du document <a href="https://claude.ai/artifacts" target="_blank" rel="noopener noreferrer">ouvert sur claude.ai ↗</a>, mise à jour le 2026-12-23.</p>
+
+<h1>Comment l'onglet Perso reste à jour</h1>
+<p><strong>Perso rassemble des documents écrits avec Claude</strong> (des artefacts) : plans de projets, notes sur ton
+ordinateur, carnets. Le Portail en garde <strong>sa propre copie</strong>. Les artefacts ne sont pas le support : ils sont
+la <strong>source vivante</strong> qui fait évoluer les éléments du Portail.</p>
+<ul>
+<li><strong>Tu ne dépends pas de claude.ai pour lire.</strong> Les copies sont sur ton serveur : elles s'ouvrent même si
+claude.ai ne répond pas, et restent lisibles quoi qu'il arrive à l'original.</li>
+<li><strong>Tes documents restent vivants.</strong> Quand un artefact évolue (tu le modifies, ou Claude le met à jour
+pendant que tu travailles), la copie du Portail suit toute seule.</li>
+<li><strong>Le rangement est à toi.</strong> Groupes, titres, ordre : tout se règle avec le crayon du Portail, et une
+copie renommée ou déplacée continue d'être mise à jour.</li>
+</ul>
+
+<h2>Le trajet d'une mise à jour</h2>
+<ol>
+<li><strong>Ajouter</strong> : le crayon, puis « + Ajouter ». Tu colles le lien de l'artefact et choisis « Copie ». Sa
+tuile affiche « Copie à venir » et ouvre l'original en attendant.</li>
+<li><strong>Comparer</strong> : une tâche planifiée de Claude (toutes les 3 heures en journée, sur ton ordinateur)
+compare la date de chaque artefact avec celle de sa copie.</li>
+<li><strong>Copier</strong> : seul ce qui a changé est recopié. Une page HTML est reprise telle quelle ; un document
+Docs est exporté en Word puis converti en page (titres, listes, tableaux, code, images).</li>
+<li><strong>Ranger</strong> : la copie est envoyée au serveur du Portail, qui la met à sa place.</li>
+<li><strong>Lire</strong> : la tuile affiche la date de la copie, et « Original ↗ » ouvre l'artefact sur claude.ai.</li>
+</ol>
+
+<h2>Qui fait quoi</h2>
+<div class="tableau"><table>
+<tr><th>Élément</th><th>Où il vit</th><th>Qui le change</th></tr>
+<tr><td>Le document original</td><td>claude.ai (l'artefact)</td><td>Toi, ou Claude pendant une conversation</td></tr>
+<tr><td>La copie affichée</td><td>Ton serveur du Portail</td><td>La tâche de mise à jour, toute seule</td></tr>
+<tr><td>Le rangement (groupes, titres)</td><td>Ton serveur du Portail</td><td>Toi, avec le crayon</td></tr>
+<tr><td>Ta progression (cases, quiz)</td><td>Ton serveur du Portail</td><td>Toi, en lisant, sur n'importe quel appareil</td></tr>
+</table></div>
+<p>Si claude.ai ou ton ordinateur est indisponible, <strong>rien ne disparaît</strong> : seule la mise à jour attend le
+prochain passage.</p>
+
+<h2>Dans cette démo</h2>
+<p>Les projets sont <strong>factices</strong>. « Original ↗ » ouvre la galerie d'artefacts de claude.ai, et le crayon est
+désactivé (pas de serveur). Chez toi, le dépôt fournit les scripts : <code>scripts/maj-perso.py</code> (la mise à jour),
+<code>scripts/ranger-artefact.py</code> (la conversion) et <code>scripts/exports-docs.py</code> (les exports Word).</p>
+
+</main></body></html>

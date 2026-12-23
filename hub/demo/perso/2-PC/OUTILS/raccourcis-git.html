@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr"><head><meta name="hub:source" content="https://claude.ai/artifacts"><meta name="hub:maj" content="2026-12-08"><meta name="claude:search" content="Les commandes Git utilisées au quotidien, avec un exemple pour chacune."><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes raccourcis Git</title>
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#f7f7f9,#0e0e10);--surface:light-dark(#fff,#151518);--texte:light-dark(#18181b,#f4f4f5);
+--doux:light-dark(#52525b,#8b8b94);--bord:light-dark(rgba(24,24,27,.1),rgba(255,255,255,.08));--accent:light-dark(#4f5bc4,#d4a373)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+.origine{font-size:13px;color:var(--doux);margin:0 0 18px}
+.origine a{color:var(--accent)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:22px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bord)}
+h3,h4,h5,h6{font-size:18px;margin:24px 0 8px}
+p,li{max-width:72ch}
+a{color:var(--accent)}
+code{font:.92em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);border:1px solid var(--bord);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.tableau{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--bord);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:650}
+img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--bord);background:#fff}
+.legende{font-size:14px;color:var(--doux);margin-top:4px}
+</style>
+</head><body><main>
+<p class="origine">Copie du document <a href="https://claude.ai/artifacts" target="_blank" rel="noopener noreferrer">ouvert sur claude.ai ↗</a>, mise à jour le 2026-12-08.</p>
+<h1>Mes raccourcis Git</h1>
+<div class="tableau"><table><tr><th>Je veux…</th><th>Commande</th></tr>
+<tr><td>Voir ce qui a changé</td><td><code>git status</code> puis <code>git diff</code></td></tr>
+<tr><td>Enregistrer une étape</td><td><code>git add -A &amp;&amp; git commit -m "Ce qui change"</code></td></tr>
+<tr><td>Partir d'une branche neuve</td><td><code>git switch -c ma-branche</code></td></tr>
+<tr><td>Annuler un fichier modifié</td><td><code>git restore fichier.txt</code></td></tr>
+</table></div>
+</main></body></html>
