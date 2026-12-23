@@ -1,0 +1,283 @@
+"""
+tests/test_server.py — TESTS DU SERVEUR LOCAL
+Lancer depuis le dossier Hub :   python3 -m unittest discover tests
+"""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
+import hub_server as hs  # noqa: E402
+
+
+class DataTests(unittest.TestCase):
+    def test_check_data(self):
+        self.assertEqual(hs.check_data(b"[]"), [])
+        with self.assertRaises(ValueError):
+            hs.check_data(b"{}")
+        with self.assertRaises(ValueError):
+            hs.check_data(b"x" * (hs.MAX_BODY + 1))
+        with self.assertRaises(ValueError):
+            hs.check_data(b"pas du json")
+
+
+    def test_concurrent_writes(self):
+        """Deux enregistrements en même temps ne cassent pas le fichier."""
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "hub-data.json"
+            data = [{"title": "A" * 1000, "items": []}] * 200
+            errors = []
+
+            def write():
+                try:
+                    hs.write_data(data, path)
+                except OSError as e:
+                    errors.append(e)
+
+            threads = [threading.Thread(target=write) for _ in range(20)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(json.loads(path.read_text()), data)
+            self.assertEqual(list(Path(d).glob("*.tmp")), [])
+
+
+class HttpTests(unittest.TestCase):
+    """Démarre un vrai serveur sur un port libre et l'interroge."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        hs.DATA_FILE = Path(cls.tmp.name) / "data" / "hub-data.json"
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), hs.Handler)
+        cls.port = cls.srv.server_address[1]
+        hs.ALLOWED_HOSTS = {f"127.0.0.1:{cls.port}"}
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.tmp.cleanup()
+
+    def req(self, path, method="GET", body=None, headers=None):
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=body,
+                                   method=method, headers=headers or {})
+        try:
+            with urllib.request.urlopen(r) as res:
+                return res.status, res.read()
+        except urllib.error.HTTPError as e:
+            return e.code, b""
+
+    def test_ping_and_page(self):
+        self.assertEqual(self.req("/api/ping"), (200, b'"ok"'))
+        code, body = self.req("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"<title>Portail</title>", body)
+
+    def test_data_roundtrip(self):
+        h = {"X-Hub": "1", "Content-Type": "application/json"}
+        self.assertEqual(self.req("/api/data", "PUT", b'[{"title":"A","items":[]}]', h)[0], 200)
+        code, body = self.req("/api/data")
+        self.assertEqual(json.loads(body), [{"title": "A", "items": []}])
+
+    def test_put_without_header_refused(self):
+        """Un autre site ne peut pas ajouter X-Hub : il ne peut pas écrire."""
+        self.assertEqual(self.req("/api/data", "PUT", b"[]")[0], 403)
+
+    def test_put_bad_json_refused(self):
+        self.assertEqual(self.req("/api/data", "PUT", b"{}", {"X-Hub": "1"})[0], 400)
+
+    def test_wrong_host_refused(self):
+        """Protection DNS rebinding : Host inconnu -> 403."""
+        self.assertEqual(self.req("/api/data", headers={"Host": "evil.com"})[0], 403)
+
+    def test_unknown_api_404(self):
+        self.assertEqual(self.req("/api/nimporte")[0], 404)
+
+    def test_no_path_traversal(self):
+        """Impossible de lire un fichier en dehors du dossier hub/."""
+        code, body = self.req("/../server/hub_server.py")
+        self.assertNotIn(b"ThreadingHTTPServer", body)
+
+
+# ---------------------------------------------------------------------
+# Hub privé : réglages réseau, onglet Révision, fiches et progression
+# ---------------------------------------------------------------------
+def fiche(title, resume=None):
+    meta = f'<meta name="claude:search" content="{resume}">' if resume else ""
+    return f"<!DOCTYPE html><html><head><title>{title}</title>{meta}</head><body>x</body></html>"
+
+
+def make_revision(root: Path):
+    """Arbre de test : GI03/{planning.html, AI03/a.html, LH16 (liens)}."""
+    sem = root / "GI03"
+    (sem / "AI03").mkdir(parents=True)
+    (sem / "LH16").mkdir()
+    (sem / "semestre.json").write_text('{"nom": "GI03 (automne)"}')
+    (sem / "planning.html").write_text(fiche("Planning &amp; co"))
+    (sem / "AI03" / "ue.json").write_text('{"nom": "Tests"}')
+    (sem / "AI03" / "a.html").write_text(fiche("Fiche A", "Résumé de A"))
+    (sem / "AI03" / "a.html.bak").write_text(fiche("Vieille"))
+    (sem / "AI03" / "mauvais nom.html").write_text(fiche("Ignorée"))
+    (sem / "LH16" / "ue.json").write_text(
+        '{"nom": "Anglais", "liens": [{"titre": "Ethics", "url": "https://claude.ai/artifact/x"},'
+        '{"titre": "Piège", "url": "javascript:alert(1)"}]}')
+
+
+class ConfigTests(unittest.TestCase):
+    def test_allowed_hosts(self):
+        self.assertEqual(hs.allowed_hosts(8570, ""), {"127.0.0.1:8570", "localhost:8570"})
+        self.assertEqual(hs.allowed_hosts(8570, " a.ts.net:8446 , b:1,"),
+                         {"127.0.0.1:8570", "localhost:8570", "a.ts.net:8446", "b:1"})
+
+
+class RevisionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        make_revision(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_tree(self):
+        t = hs.scan_revision(self.root)
+        self.assertEqual(len(t), 1)
+        sem = t[0]
+        self.assertEqual((sem["id"], sem["nom"]), ("GI03", "GI03 (automne)"))
+        self.assertEqual(sem["fiches"], [{"chemin": "GI03/planning", "titre": "Planning & co", "resume": ""}])
+        ues = {u["id"]: u for u in sem["ues"]}
+        self.assertEqual(ues["AI03"]["nom"], "Tests")
+        # .bak et noms avec espace ignorés
+        self.assertEqual(ues["AI03"]["fiches"],
+                         [{"chemin": "GI03/AI03/a", "titre": "Fiche A", "resume": "Résumé de A"}])
+        # Seuls les liens http(s) sont gardés
+        self.assertEqual(ues["LH16"]["liens"], [{"titre": "Ethics", "url": "https://claude.ai/artifact/x"}])
+
+    def test_missing_dir(self):
+        self.assertEqual(hs.scan_revision(self.root / "absent"), [])
+
+    def test_broken_json_ignored(self):
+        (self.root / "GI03" / "AI03" / "ue.json").write_text("{cassé")
+        ues = {u["id"]: u for u in hs.scan_revision(self.root)[0]["ues"]}
+        self.assertEqual(ues["AI03"]["nom"], "AI03")
+
+    def test_fiche_path(self):
+        for ok in ("GI03/AI03/a", "GI03/planning"):
+            self.assertTrue(hs.fiche_path_ok(ok), ok)
+        for bad in ("../x", "GI03/../x", "a/b/c/d", "a", "a/b.html", "a//b", "a/ b", ""):
+            self.assertFalse(hs.fiche_path_ok(bad), bad)
+
+    def test_inject(self):
+        out = hs.inject_store('<html><head lang="fr"><title>t</title></head></html>', {"k": "</script>"})
+        head = out.index('<head lang="fr">') + len('<head lang="fr">')
+        self.assertTrue(out[head:].startswith("<script>"))
+        self.assertIn('<script src="/hub-store.js"></script>', out)
+        self.assertNotIn("</script>\"", out)          # la valeur ne ferme pas le script
+        self.assertIn("\\u003c/script>", out)
+        # Sans <head> : le script est mis tout au début
+        self.assertTrue(hs.inject_store("<p>x</p>", {}).startswith("<script>"))
+
+    def test_check_progression(self):
+        self.assertEqual(hs.check_progression(b'{"a": "1", "b": null}'), {"a": "1", "b": None})
+        for bad in (b"[]", b'{"a": 1}', b"pas du json", b'{"a": "' + b"x" * hs.MAX_BODY + b'"}'):
+            with self.assertRaises(ValueError):
+                hs.check_progression(bad)
+
+
+class FichesHttpTests(unittest.TestCase):
+    """Le serveur des fiches (2e adresse) et l'API Révision du Hub."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        make_revision(root / "revision")
+        hs.REVISION_DIR = root / "revision"
+        hs.PROGRESSION_DIR = root / "progression"
+        hs.DATA_FILE = root / "hub-data.json"
+        cls.fiches = ThreadingHTTPServer(("127.0.0.1", 0), hs.FichesHandler)
+        cls.hub = ThreadingHTTPServer(("127.0.0.1", 0), hs.Handler)
+        cls.fport, cls.hport = cls.fiches.server_address[1], cls.hub.server_address[1]
+        hs.FICHES_ALLOWED_HOSTS = {f"127.0.0.1:{cls.fport}"}
+        hs.ALLOWED_HOSTS = {f"127.0.0.1:{cls.hport}"}
+        hs.FICHES_URL = "https://fiches.exemple:8447"
+        for s in (cls.fiches, cls.hub):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        for s in (cls.fiches, cls.hub):
+            s.shutdown()
+            s.server_close()
+        cls.tmp.cleanup()
+
+    def req(self, port, path, method="GET", body=None, headers=None):
+        r = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body,
+                                   method=method, headers=headers or {})
+        try:
+            with urllib.request.urlopen(r) as res:
+                return res.status, res.read()
+        except urllib.error.HTTPError as e:
+            return e.code, b""
+
+    def test_fiche_served_with_store(self):
+        code, body = self.req(self.fport, "/GI03/AI03/a.html")
+        self.assertEqual(code, 200)
+        self.assertIn(b"<title>Fiche A</title>", body)
+        self.assertIn(b'<script src="/hub-store.js"></script>', body)
+
+    def test_store_script(self):
+        code, body = self.req(self.fport, "/hub-store.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"/api/progression/", body)
+
+    def test_fiche_refused(self):
+        for p in ("/GI03/AI03/absente.html", "/GI03/AI03/a.html.bak", "/GI03/AI03/ue.json",
+                  "/../hub-data.json", "/GI03/../../hub-data.json", "/", "/GI03/AI03/a"):
+            self.assertEqual(self.req(self.fport, p)[0], 404, p)
+
+    def test_fiches_wrong_host(self):
+        self.assertEqual(self.req(self.fport, "/GI03/AI03/a.html", headers={"Host": "evil.com"})[0], 403)
+
+    def test_progression_roundtrip(self):
+        h = {"X-Hub": "1", "Content-Type": "application/json"}
+        url = "/api/progression/GI03/AI03/a"
+        self.assertEqual(self.req(self.fport, url, "PUT", b'{"quiz": "{\\"score\\":3}"}', h)[0], 200)
+        _, body = self.req(self.fport, "/GI03/AI03/a.html")
+        self.assertIn(b'score', body)
+        # null efface la clé
+        self.req(self.fport, url, "PUT", b'{"quiz": null}', h)
+        _, body = self.req(self.fport, "/GI03/AI03/a.html")
+        self.assertNotIn(b"score", body)
+
+    def test_progression_refused(self):
+        h = {"X-Hub": "1"}
+        self.assertEqual(self.req(self.fport, "/api/progression/GI03/AI03/a", "PUT", b"{}")[0], 403)
+        self.assertEqual(self.req(self.fport, "/api/progression/GI03/AI03/a", "PUT", b"[]", h)[0], 400)
+        self.assertEqual(self.req(self.fport, "/api/progression/GI03/AI03/absente", "PUT", b"{}", h)[0], 404)
+        self.assertEqual(self.req(self.fport, "/api/progression/../../x", "PUT", b"{}", h)[0], 404)
+
+    def test_hub_revision_api(self):
+        code, body = self.req(self.hport, "/api/revision")
+        self.assertEqual(code, 200)
+        data = json.loads(body)
+        self.assertEqual(data["fiches"], "https://fiches.exemple:8447")
+        self.assertEqual(data["semestres"][0]["id"], "GI03")
+
+    def test_hub_does_not_serve_fiches(self):
+        """Les fiches (code écrit par Claude) ne passent jamais par l'adresse du Hub."""
+        self.assertEqual(self.req(self.hport, "/GI03/AI03/a.html")[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+# MODÈLE : installé par scripts/installer.sh dans ~/.config/autostart/
+# (Portail sur ce PC seulement). @HUB_DIR@ est rempli à l'installation.
+[Desktop Entry]
+Type=Application
+Name=Serveur du Portail
+Comment=Démarre le petit serveur local du Portail (http://127.0.0.1:47321) à l'ouverture de session
+# Ne fait rien si le serveur tourne déjà. Journal : ~/.config/hub/serveur.log
+Exec=@HUB_DIR@/scripts/hub-launch.sh serveur
+Icon=@HUB_DIR@/hub/icon.svg
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

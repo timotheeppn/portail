@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><script>/* vitrine : stockage en mémoire (voir scripts/vitrine-demo.py) */try{localStorage.length}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Révisions AI03 — Test logiciel</title>
+<meta name="claude:search" content="Page de révision pour un cours universitaire de test et vérification du logiciel : fiches par chapitre, schémas Mermaid, formules de métriques, exercices corrigés type annales et un quiz interactif noté. Couvre faute/erreur/défaillance, V&V, analyse statique, graphe de contrôle, complexité cyclomatique, Halstead, tests boîte blanche et boîte noire, classes d'équivalence, JUnit, JMeter et Stryker. Mise en page de poster de labo, bandeau bleu nuit et accents magenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carnet de révision clair et précis, ton de prof qui va droit au but
+   IDEA: poster de labo / fiche de TD annotée, chaque chapitre = un panneau
+   PICTURE: schémas Mermaid (graphes de contrôle, cycle en V, couvertures) + quiz en tête
+   COLOUR and TYPE: bleu oxford #0b1f4b, panneaux blancs, magenta #e0115f pour les résultats ; Red Hat
+   LAYOUT: bandeau titre + quiz, puis navigation collante, fiches, formules, exercices */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1b3d);--ink:light-dark(#14172a,#e6e9f5);--mute:light-dark(#555b75,#9aa3c4);--line:light-dark(#d7dcea,#24315c);--navy:#0b1f4b;--mag:light-dark(#e0115f,#ff4f8b);--ok:light-dark(#0b7a53,#3fd69b);--soft:light-dark(#fde7ef,#3a1027)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px;margin-top:1.4em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+code,.mono{font-family:"Red Hat Mono",monospace;font-size:.92em}code{overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--navy);color:#fff}
+.hero-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.hero p{color:#c9d2ee;max-width:56ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{background:#ffffff14;border:1px solid #ffffff2e;padding:6px 12px;border-radius:99px;font-size:14px}
+.weights{margin-top:26px}.weights .row{display:grid;grid-template-columns:90px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.weights .bar{height:12px;background:#ffffff1f;border-radius:6px;overflow:hidden}.weights .bar i{display:block;height:100%;background:#ff4f8b}
+.weights .row b{text-align:right}
+@media(max-width:800px){.hero-grid{grid-template-columns:1fr}}
+</style>
+<header class="band hero">
+ <div class="wrap hero-grid">
+  <div>
+   <h1>AI03 — tout le cours sous la main</h1>
+   <p>Fiches des 7 cours, schémas Mermaid, formules de métriques, corrigés type annales (A2018, A2022, TD 1-2-3-5) et un quiz pour s'entraîner. Commence par le quiz, puis va lire la fiche du chapitre où tu as perdu des points.</p>
+   <div class="weights" aria-label="Pondération de l'évaluation">
+    <div class="row"><span>Final</span><span class="bar"><i style="width:50%"></i></span><b>50 %</b></div>
+    <div class="row"><span>Projet</span><span class="bar"><i style="width:30%"></i></span><b>30 %</b></div>
+    <div class="row"><span>TP</span><span class="bar"><i style="width:20%"></i></span><b>20 %</b></div>
+   </div>
+   <div class="chips"><span class="chip">Final : 1h30, sans document</span><span class="chip">Toutes les réponses justifiées</span></div>
+  </div>
+  <div id="quiz-slot"></div>
+ </div>
+</header>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px}
+.nav a:hover,.nav a:focus-visible{background:var(--soft);outline:none}
+@media(max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav"><div class="scroll">
+ <a href="#quiz">Quiz</a><a href="#c1">1 · Concepts</a><a href="#c2">2 · Statique manuelle</a><a href="#c3">3 · Statique auto</a><a href="#c4">4 · Graphe & McCabe</a><a href="#c5">5 · Métriques</a><a href="#c6">6-7 · Tests dynamiques</a><a href="#outils">Outils</a><a href="#formules">Formules</a><a href="#exos">Exercices corrigés</a>
+</div></nav>
+
+<style>
+.quiz{background:var(--panel);color:var(--ink);border-radius:14px;padding:clamp(18px,2.5vw,28px);box-shadow:0 18px 40px #0006}
+.qtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.qtop select,.qtop button,.qbtn{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.qbtn{background:var(--mag);border-color:var(--mag);color:#fff;font-weight:700;cursor:pointer}
+.qbtn:disabled{opacity:.45;cursor:default}
+.qbtn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.qprog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:14px}.qprog i{display:block;height:100%;background:var(--mag);transition:width .3s}
+.qmeta{font-size:14px;color:var(--mute)}
+.qq{font-family:"Red Hat Display";font-weight:700;font-size:clamp(19px,2.2vw,23px);line-height:1.25;margin:4px 0 14px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;font-size:16px;min-height:44px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opt:focus-visible,.qbtn:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.opt .k{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:13px;font-weight:700}
+.opt.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opt.bad{border-color:var(--mag);background:var(--soft)}
+.expl{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:15px}
+.expl b{color:var(--mag)}
+.qnav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:14px}
+.score{text-align:center;padding:10px 0}
+.score .big{font-family:"Red Hat Display";font-weight:800;font-size:clamp(44px,8vw,72px);color:var(--mag);line-height:1}
+.miss{text-align:left;margin-top:14px;font-size:15px}.miss li{margin:6px 0}
+.miss a{color:var(--mag)}
+</style>
+<section id="quiz" class="quiz" aria-live="polite">
+ <div class="qtop">
+  <label class="qmeta" for="qchap">Chapitre</label>
+  <select id="qchap">
+   <option value="all">Tout le cours</option><option value="c1">1 · Concepts, V&V</option><option value="c2">2 · Statique manuelle</option><option value="c3">3 · Statique automatique</option><option value="c4">4 · Graphe & McCabe</option><option value="c5">5 · Métriques</option><option value="c6">6-7 · Tests dynamiques</option><option value="outils">Outils (JUnit, JMeter, Stryker)</option><option value="exos">Calculs type annales</option>
+  </select>
+  <button id="qrestart" class="qbtn ghost">Recommencer</button>
+ </div>
+ <div class="qprog"><i id="qbar" style="width:0"></i></div>
+ <div id="qbody"><p class="qmeta">Chargement du quiz…</p></div>
+</section>
+
+<style>
+.sec{border-top:1px solid var(--line)}
+.lead{font-size:18px;color:var(--mute);max-width:70ch}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin-top:0}
+.card ul{padding-left:1.2em;margin:.4em 0}.card li{margin:.25em 0}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0}
+.fig figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+pre.mermaid{margin:0;text-align:center;background:none;font-size:13px;min-height:60px}
+pre.mermaid:not([data-processed]){color:var(--mute);white-space:pre-wrap;text-align:left;font-size:12px}
+.key{border-left:4px solid var(--mag);padding:8px 14px;background:var(--soft);border-radius:0 10px 10px 0;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{font-family:"Red Hat Display";font-size:14px}
+.num{text-align:right;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+</style>
+
+<section id="c1" class="band sec"><div class="wrap">
+ <h2>1 · Tester, c'est chercher des anomalies, pas prouver l'absence de bugs</h2>
+ <p class="lead">Définition du cours : exécuter un programme dans l'intention de détecter des anomalies, en vue de le valider. Un test ne trouve jamais tous les défauts. Coût : environ 30 à 40 % du développement selon la criticité.</p>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart LR
+  F["Faute<br/>cause supposée"] -->|activée| E["Erreur<br/>état interne faux"]
+  E -->|propagation| E2["autres erreurs"]
+  E -->|franchit la frontière| D["Défaillance<br/>visible de l'extérieur"]
+  D -.->|chez le composant appelant| F
+  </pre><figcaption>La chaîne faute → erreur → défaillance, qui peut boucler d'un composant à l'autre. Pas de faute ⇒ pas d'erreur ⇒ pas de défaillance.</figcaption></figure>
+  <div class="card">
+   <h3>Familles de fautes</h3>
+   <ul>
+    <li><b>Calcul</b> : <code>x := x+2</code> au lieu de <code>x := y+2</code></li>
+    <li><b>Logique</b> : prédicat faux, <code>a&gt;b</code> au lieu de <code>a&lt;b</code></li>
+    <li><b>Entrée/sortie</b> : mauvaise description, conversion, format</li>
+    <li><b>Traitement des données</b> : pointeur, variable non définie</li>
+    <li><b>Interface</b> : appelle P1 au lieu de P2, mauvais passage de paramètres</li>
+    <li><b>Définition des données</b> : entier au lieu de réel</li>
+   </ul>
+   <div class="key"><b>Pareto</b> : 20 % des fautes causent 80 % des défaillances (80 % du temps d'exécution est passé dans 20 % du code).</div>
+  </div>
+ </div>
+ <h3>Vérification vs validation</h3>
+ <div class="grid2">
+  <table class="stack"><thead><tr><th></th><th>Vérification</th><th>Validation</th></tr></thead><tbody>
+   <tr><td>Question</td><td>Le construisons-nous bien ?</td><td>Construisons-nous le bon produit ?</td></tr>
+   <tr><td>Référence</td><td>Spécification, normes, règles de l'art</td><td>Besoins, attentes réelles</td></tr>
+   <tr><td>Point de vue</td><td>Interne : structure, processus</td><td>Externe : aptitude à remplir la mission</td></tr>
+   <tr><td>Modes</td><td>Statique (sans exécution) ou dynamique (exécution symbolique, tests unitaires, d'intégration, fonctionnels)</td><td>Impossible si l'attendu n'est pas défini précisément</td></tr>
+  </tbody></table>
+  <figure class="fig"><pre class="mermaid">
+flowchart LR
+  B[Besoin] --> S[Spécification] --> CG[Conception générale] --> CD[Conception détaillée] --> C[Codage]
+  C --> TU[Tests unitaires] --> TI[Tests d'intégration] --> TF[Tests fonctionnels] --> R[Recette]
+  CD -. scénarios .-> TU
+  CG -. scénarios .-> TI
+  S -. scénarios .-> TF
+  B -. scénarios .-> R
+  </pre><figcaption>Le cycle en V : chaque phase de descente prépare les scénarios du niveau de test qui lui fait face.</figcaption></figure>
+ </div>
+ <div class="grid3" style="margin-top:20px">
+  <div class="card"><h3>Prévention des fautes</h3>Éviter (assurance qualité) et contrôler le processus.</div>
+  <div class="card"><h3>Élimination</h3>Détecter et corriger les défauts : vérification et validation.</div>
+  <div class="card"><h3>Inhibition</h3>Pendant l'exécution : programmation tolérante aux fautes, détecter et récupérer les défaillances.</div>
+ </div>
+ <p class="qmeta" style="margin-top:14px">ISTQB : 3 niveaux (fondamental, avancé, expert). Exemple de question : le re-test rejoue un test après correction ; la non-régression cherche les effets de bord inattendus. Évaluation de l'organisation de test (QAI) : adopter un modèle, mesurer son niveau actuel, faire un plan de mise à niveau.</p>
+</div></section>
+
+<section id="c2" class="band sec"><div class="wrap">
+ <h2>2 · Analyse statique manuelle : relire avant d'exécuter</h2>
+ <p class="lead">On vérifie sans exécuter : lecture de code, revue, inspection, audit. Lourd et cher, mais efficace et complémentaire des tests (méthode CleanRoom d'IBM, NASA, SNCF, CEA).</p>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart LR
+  P[Étape précédente] --> D[Document à réviser] --> I{Inspection<br/>avec checklist}
+  I -->|requêtes de changement| Cor[Corrections] --> I
+  I -->|améliorations| Proc[Amélioration du<br/>processus de dev]
+  I -->|document terminé| N[Étape suivante]
+  </pre><figcaption>Processus d'inspection : on trouve les défauts, on ne les corrige pas pendant la revue.</figcaption></figure>
+  <div class="card">
+   <h3>Organiser une revue</h3>
+   <ul>
+    <li>Équipe <b>différente</b> de l'équipe de réalisation, <b>3 à 5 personnes</b>, quelques heures</li>
+    <li>Points de vue et compétences multiples</li>
+    <li>Référentiel : normes métier, de codage, procédures qualité, <b>checklist</b> dépendante du langage</li>
+    <li>Règles typiques : nommage (C_, V_, T_), tout typé, tout initialisé, pas de goto, pas de variable globale, pas de procédure trop longue, pas de pointeurs (critique), pas de <code>==</code> sur les flottants</li>
+   </ul>
+  </div>
+ </div>
+ <h3>Checklist d'inspection</h3>
+ <table class="stack"><thead><tr><th>Famille</th><th>Questions à poser</th></tr></thead><tbody>
+  <tr><td>Données</td><td>Variables initialisées avant usage ? Constantes nommées ? Bornes de tableau 0 / size−1 ? Caractère de fin de chaîne posé ?</td></tr>
+  <tr><td>Contrôle</td><td>Conditions de for correctes (une itération de trop ou de moins) ? Boucles qui terminent ? Parenthésage ? Branches accessibles ? <code>default</code> dans les case ?</td></tr>
+  <tr><td>Entrées/sorties</td><td>Toutes les entrées utilisées ? Sorties valuées avant retour ? Données initialisées utilisées ?</td></tr>
+  <tr><td>Interfaces</td><td>Bon nombre, bon type, bon ordre des paramètres ? Même schéma de mémoire partagée ?</td></tr>
+ </tbody></table>
+ <h3>Exécution symbolique</h3>
+ <p>On exécute avec des symboles (x₀, y₀…). Chaque variable porte un couple (garde, valeur symbolique). Branche « then » : on ajoute C à la condition de chemin ; branche « else » : on ajoute ¬C.</p>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart TD
+  A["entrée : x = x₀"] --> B{"x ≤ 0 ?"}
+  B -->|"x₀ ≤ 0"| C["x = −x₀"]
+  B -->|"x₀ > 0"| D["x = 1 − x₀"]
+  C --> E{"x = −1 ?"}
+  D --> E
+  E -->|"x₀ ≤ 0 ∧ x₀ = 1 : faux"| X["chemin infaisable"]
+  E -->|"x₀ = 2"| F["x = 1"]
+  E -->|"sinon"| G["x = x + 1"]
+  </pre><figcaption>Exemple du cours. Sortie : (x₀ = 2 → 1), (x₀ ≤ 0 → −x₀+1), (x₀ &gt; 0 ∧ x₀ ≠ 2 → 2−x₀).</figcaption></figure>
+  <div class="card">
+   <h3>Boucles et limites</h3>
+   <p>Boucle <code>while i&lt;n : i++ ; s+=i</code> : on déroule 0, 1, 2… fois, puis on trouve l'<b>invariant</b> <code>s = i(i+1)/2</code>. Sortie : (true, n₀, n₀(n₀+1)/2).</p>
+   <p>Difficultés : expressions qui grossissent, pointeurs et indices de tableaux, boucles à nombre variable d'itérations. Remèdes : dérouler un nombre arbitraire de fois, invariant calculé, mode interactif.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="c3" class="band sec"><div class="wrap">
+ <h2>3 · Analyse statique automatique : les outils relisent à ta place</h2>
+ <p class="lead">Analyseurs ou compilateurs, sans exécuter ni modifier le code. Ils complètent les revues sans les remplacer.</p>
+ <div class="grid2">
+  <table class="stack"><thead><tr><th>Classe de faute</th><th>Ce que l'outil détecte</th></tr></thead><tbody>
+   <tr><td>Données</td><td>Variable utilisée avant initialisation, déclarée jamais utilisée, affectée deux fois sans usage, débordement de tableau, non déclarée</td></tr>
+   <tr><td>Contrôle</td><td>Code inaccessible, branchement inconditionnel dans une boucle</td></tr>
+   <tr><td>E/S</td><td>Variable sortie deux fois sans affectation entre</td></tr>
+   <tr><td>Interface</td><td>Type ou nombre de paramètres incohérent, résultat de fonction ignoré, fonction jamais appelée</td></tr>
+   <tr><td>Mémoire</td><td>Pointeur non affecté, arithmétique de pointeurs</td></tr>
+  </tbody></table>
+  <div class="card">
+   <h3>Outils du cours</h3>
+   <ul>
+    <li><b>diff</b> (comparateur) : isoler ce qui change entre deux versions, vérifier que des résultats de test restent identiques</li>
+    <li><b>Lint / Splint</b> : C est faiblement typé et les compilateurs laxistes. Splint détecte stockage non défini, pointeur possiblement NULL (malloc), <b>fuite mémoire</b>, free d'un tableau statique</li>
+    <li>Piège du cours : <code>i &lt; 10l</code> (10 « long ») se lit comme <code>101</code> selon la police → dernier chiffre affiché 9</li>
+    <li>Complexité : eslint, CodeMetrics, Checkstyle, JArchitect, SonarQube</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section id="c4" class="band sec"><div class="wrap">
+ <h2>4 · Graphe de contrôle et complexité cyclomatique</h2>
+ <p class="lead">Un nœud = un bloc maximal d'instructions consécutives (une seule entrée, exécution dans l'ordre). Un arc = un branchement. Une entrée unique, une ou plusieurs sorties.</p>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart TD
+  N1["1 · x=0 ; y=1"] --> N2{"2 · y &lt; 10 ?"}
+  N2 -->|vrai| N3["3 · y=2*y ; x=x+1"]
+  N3 --> N2
+  N2 -->|faux| N4["4 · printf x ; printf y"]
+  </pre><figcaption>Exemple du cours, version réduite : 4 nœuds, 4 arcs → V = 4 − 4 + 2 = 2.</figcaption></figure>
+  <div class="card">
+   <h3>Quatre types de nœuds</h3>
+   <table><tbody>
+    <tr><td>Départ</td><td>0 entrée</td></tr><tr><td>Arrêt</td><td>0 sortie</td></tr>
+    <tr><td>Procédural</td><td>1 sortie</td></tr><tr><td>Prédicat</td><td>plus d'une sortie</td></tr>
+   </tbody></table>
+   <div class="key"><b>V(G) = arcs − nœuds + 2</b> (1 entrée, 1 sortie)<br><b>V(G) = arcs − nœuds + i + s</b> (i entrées, s sorties)<br><b>V(G) = P + 1</b> (P = nœuds prédicats binaires)</div>
+   <p>V(G) = nombre de chemins indépendants = nombre minimal de chemins à tester. Indépendant du langage (McCabe, 1976).</p>
+  </div>
+ </div>
+ <h3>Échelle de risque de McCabe</h3>
+ <style>.scale .row{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;align-items:center;margin:8px 0}.scale .b{padding:8px 12px;border-radius:8px;color:#fff;font-size:15px}</style>
+ <div class="scale card">
+  <div class="row"><b class="num">1-10</b><div class="b" style="width:40%;background:#0b7a53">simple, peu de risque</div></div>
+  <div class="row"><b class="num">11-20</b><div class="b" style="width:60%;background:#3b5bb5">plus complexe, risque modéré</div></div>
+  <div class="row"><b class="num">21-50</b><div class="b" style="width:80%;background:#b5367b">complexe, risque élevé</div></div>
+  <div class="row"><b class="num">&gt; 50</b><div class="b" style="width:100%;background:#e0115f">intestable, risque très élevé</div></div>
+ </div>
+ <div class="grid2" style="margin-top:20px">
+  <div class="card">
+   <h3>Flot de données</h3>
+   <p>On annote chaque nœud avec Définit(x) / Utilise(x). Anomalies :</p>
+   <ul><li>utilisation sans affectation préalable</li><li>affectation jamais utilisée ensuite</li><li>redéfinition sans utilisation entre les deux (<code>x:=x+1</code> n'en est pas une)</li></ul>
+   <p>Faiblesses : tableaux et pointeurs (<code>tab[i]:=tab[j]+1</code>), chemins infaisables qui donnent de fausses alertes.</p>
+  </div>
+  <div class="card">
+   <h3>Complexité essentielle ev(G)</h3>
+   <p>On réduit le graphe en retirant les structures propres (séquence, if, case, while, repeat), puis on recalcule V. <b>1 ≤ ev ≤ V</b> ; code bien structuré ⇒ <b>ev = 1</b>. Mesure le degré de non-structuration (ex. break qui sort d'une boucle).</p>
+   <h3>Graphe d'appel</h3>
+   <p>Anomalies : composants isolés, sauts de niveaux, graphe trop large ou trop profond.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="c5" class="band sec"><div class="wrap">
+ <h2>5 · Métriques : des indicateurs, jamais des verdicts</h2>
+ <p class="lead">Une métrique évalue une qualité à partir de paramètres mesurables. Directe (LOC) ou indirecte (V(G)) ; objective (nombre de lignes) ou subjective (sévérité, satisfaction). Une valeur aberrante peut se justifier, une valeur correcte peut cacher un code affreux.</p>
+ <div class="grid2">
+  <div class="card">
+   <h3>Halstead (1977)</h3>
+   <p>n1 = opérateurs distincts, n2 = opérandes distincts, N1 / N2 = totaux.</p>
+   <table><tbody>
+    <tr><td>Longueur</td><td class="mono">N = N1 + N2</td></tr>
+    <tr><td>Vocabulaire</td><td class="mono">n = n1 + n2</td></tr>
+    <tr><td>Longueur estimée</td><td class="mono">N̂ = n1·log₂n1 + n2·log₂n2</td></tr>
+    <tr><td>Volume</td><td class="mono">V = N·log₂(n)</td></tr>
+    <tr><td>Difficulté</td><td class="mono">D = (n1/2)·(N2/n2)</td></tr>
+    <tr><td>Niveau</td><td class="mono">L = 1/D</td></tr>
+    <tr><td>Effort</td><td class="mono">E = D·V</td></tr>
+    <tr><td>Temps (s)</td><td class="mono">T = E/18</td></tr>
+    <tr><td>Bugs livrés</td><td class="mono">B = E^(2/3)/3000</td></tr>
+   </tbody></table>
+   <p class="qmeta">Annale A2022 : volume d'un fichier entre 100 et 8000. Si N et N̂ diffèrent de plus de 30 %, éviter les autres mesures de Halstead.</p>
+  </div>
+  <div class="card">
+   <h3>Autres métriques</h3>
+   <ul>
+    <li><b>LOC / KLOC</b> : simple, mais aucune info sur la structure. A2022 : LOCphy, LOCpro, LOCcom, LOCbl ; fonction idéale 4 à 40 lignes ; 25 à 75 % de commentaires</li>
+    <li><b>Henry-Kafura (81)</b> : longueur × (fan-in × fan-out)² ; analyse le module dans son contexte, adapté à l'objet</li>
+    <li><b>Index de maintenabilité</b> : <code>MI = 171 − 5.2 ln(aveV) − 0.23 aveG − 16.2 ln(aveLOC) + 50 sin(√(2.4·perCM))</code></li>
+   </ul>
+   <h3>MI : seuils</h3>
+   <div class="scale">
+    <div class="row"><b class="num">&lt; 65</b><div class="b" style="width:45%;background:#e0115f">difficile, réécrire</div></div>
+    <div class="row"><b class="num">65-85</b><div class="b" style="width:70%;background:#3b5bb5">modérée</div></div>
+    <div class="row"><b class="num">≥ 85</b><div class="b" style="width:100%;background:#0b7a53">bonne / excellente</div></div>
+   </div>
+  </div>
+ </div>
+ <h3>Métriques orientées objet (Chidamber-Kemerer)</h3>
+ <table class="stack"><thead><tr><th>Sigle</th><th>Mesure</th><th>Si elle est élevée</th></tr></thead><tbody>
+  <tr><td>DIT</td><td>Profondeur dans l'arbre d'héritage (max si héritage multiple)</td><td>Comportement moins prévisible, conception plus complexe, plus de réutilisation</td></tr>
+  <tr><td>NOC</td><td>Nombre d'enfants directs</td><td>Plus de réutilisation, mais risque de mauvaise abstraction ; plus d'effort de test</td></tr>
+  <tr><td>WMC</td><td>Somme pondérée des complexités des méthodes</td><td>Plus long à développer et maintenir, moins réutilisable</td></tr>
+  <tr><td>CBO</td><td>Nombre de classes couplées</td><td>Moins modulaire et réutilisable, test plus coûteux</td></tr>
+ </tbody></table>
+</div></section>
+
+<section id="c6" class="band sec"><div class="wrap">
+ <h2>6-7 · Tests dynamiques : choisir peu de tests qui révèlent beaucoup</h2>
+ <p class="lead">Tester l'addition sur entiers 32 bits demanderait 2⁶⁴ cas : impossible. D'où la sélection de jeux de test <b>pertinents</b> (forte chance de révéler une erreur) et les critères de couverture.</p>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart LR
+  S[Sélection<br/>du jeu de test] --> Sub[Soumission<br/>exécution] --> Dep[Dépouillement]
+  O[(Oracle<br/>résultat attendu)] --> Dep
+  Dep --> Ev{Évaluation<br/>critère d'arrêt}
+  Ev -->|non atteint| S
+  Ev -->|atteint| A[Arrêt]
+  </pre><figcaption>Les quatre activités. Oracle : calcul manuel, spécification exécutable, test dos à dos, contrôle de plausibilité.</figcaption></figure>
+  <table class="stack"><thead><tr><th></th><th>Boîte blanche</th><th>Boîte noire</th></tr></thead><tbody>
+   <tr><td>Base</td><td>Code, structure interne, conception détaillée</td><td>Spécification seule</td></tr>
+   <tr><td>Teste</td><td>Ce que le programme fait</td><td>Ce qu'il est censé faire</td></tr>
+   <tr><td>Trouve</td><td>Erreurs commises, pas les omissions</td><td>Erreurs et omissions</td></tr>
+   <tr><td>Plus</td><td>Exécute chaque branche, robustesse</td><td>Jeu réutilisable si la spec ne change pas</td></tr>
+   <tr><td>Moins</td><td>Dépend du code</td><td>Ne localise pas l'erreur</td></tr>
+  </tbody></table>
+ </div>
+ <h3>Hiérarchie des couvertures</h3>
+ <div class="grid2">
+  <figure class="fig"><pre class="mermaid">
+flowchart TD
+  CH["Tous les chemins"] --> IC["Tous les i-chemins<br/>boucles 0..i fois"]
+  IC --> BR["Toutes les branches<br/>= toutes les décisions"]
+  CD["Conditions/décisions"] --> BR
+  CD --> CO["Toutes les conditions"]
+  BR --> IN["Toutes les instructions"]
+  </pre><figcaption>A → B : couvrir A garantit B. Couvrir les conditions ne garantit pas les branches (ex. C1 OR C2 avec (V,F) et (F,V)).</figcaption></figure>
+  <div class="card">
+   <h3>Classes d'équivalence</h3>
+   <p>On partitionne le domaine (classes disjointes) : si un essai d'une classe passe, tous passent. Un représentant par classe, plus les <b>limites</b>.</p>
+   <ul><li>D = [0..10] → valide 0≤d≤10 ; invalides d&lt;0 et d&gt;10</li><li>Entier à 5 chiffres → x&lt;10 000 ; 10 000≤x&lt;100 000 ; x≥100 000</li><li>Triangle → (2,2,2), (3,5,5), (3,7,9), (−1,6,9), (3,8,4)</li></ul>
+   <p>Domaine informatique (type, ex. −32768..32767) ≠ domaine fonctionnel (ex. 0..1000).</p>
+  </div>
+ </div>
+ <div class="grid3" style="margin-top:20px">
+  <div class="card"><h3>Robustesse</h3>Événements non spécifiés, situations dégradées (un seul moteur, instruments en panne).</div>
+  <div class="card"><h3>Hors limites et charge</h3>Valeurs hors domaine fonctionnel ; stress : avalanche d'alarmes, saturation réseau ou requêtes.</div>
+  <div class="card"><h3>Surcharge et pannes</h3>Dépasser la charge maximale jusqu'à la panne ; simuler la panne des équipements externes.</div>
+ </div>
+</div></section>
+
+<section id="outils" class="band sec"><div class="wrap">
+ <h2>Outils : JUnit, JMeter, Stryker</h2>
+ <div class="grid3">
+  <div class="card"><h3>JUnit</h3><ul><li>Gamma et Beck, 1998, famille xUnit (dérivée de SUnit)</li><li>Classe <code>NomClasseTest</code> ; méthodes <code>test…</code> sans argument ni retour</li><li><code>assertXXX()</code> = plus petite unité ; un échec interrompt la méthode, on passe à la suivante</li><li>Ordre d'exécution non garanti ; <code>TestSuite</code> + <code>addTest()</code> regroupe</li><li>Avec Checkstyle (analyse statique) et Ant (rapports HTML)</li></ul></div>
+  <div class="card"><h3>JMeter</h3><figure class="fig" style="border:0;padding:0"><pre class="mermaid">
+flowchart TD
+  TP[Test Plan] --> TG["Thread Group<br/>utilisateurs simulés"]
+  TG --> SA["Sampler<br/>requête HTTP…"]
+  SA --> AS["Assertion<br/>statut OK/KO"]
+  TG --> LI["Listener<br/>résultats, graphes"]
+  </pre></figure><p>Test de charge : si la latence reste stable quand les threads augmentent, le serveur tient. Les Listeners consomment beaucoup de ressources.</p></div>
+  <div class="card"><h3>Stryker (mutation)</h3><p>« Qui teste les tests ? » On injecte des fautes (mutants) dans l'AST, puis on relance les tests.</p><ul><li>États : Killed, Survived, Timeout, No Coverage, Compile Error</li><li>MSI = mutants tués / mutants total</li><li>Seuils High, Low, Break (Break fait échouer la CI)</li><li>100 % de couverture ≠ tests efficaces ; limites : coût, mutants équivalents</li></ul></div>
+ </div>
+</div></section>
+
+<section id="formules" class="band sec"><div class="wrap">
+ <h2>Formules à connaître par cœur</h2>
+ <div class="grid3">
+  <div class="card key" style="margin:0"><b>V(G)</b><br>E − N + 2<br>E − N + i + s<br>P + 1</div>
+  <div class="card key" style="margin:0"><b>Halstead</b><br>V = N·log₂n<br>D = (n1/2)(N2/n2)<br>E = D·V · T = E/18 · B = E^(2/3)/3000</div>
+  <div class="card key" style="margin:0"><b>MI</b><br>171 − 5.2 ln V̄ − 0.23 Ḡ − 16.2 ln LOC̄ + 50 sin√(2.4·%com)<br>&lt;65 · 65-85 · ≥85</div>
+ </div>
+ <h3>Exemple Halstead du cours</h3>
+ <p><code>z=0; while x&gt;0; z=z+y; x=x-1; end-while; print(z)</code> → n1 = 8, n2 = 5, N1 = 14, N2 = 12.</p>
+ <style>.hb .row{display:grid;grid-template-columns:120px minmax(0,1fr) 70px;gap:10px;align-items:center;margin:6px 0;font-size:15px}.hb .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.hb .bar i{display:block;height:100%;background:var(--mag)}.hb b{text-align:right}</style>
+ <div class="card hb" id="hb"></div>
+</div></section>
+
+<style>
+.exo{margin-top:20px}
+details.sol{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg)}
+details.sol summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--mag)}
+details.sol[open]{padding-bottom:14px}
+pre.code{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 "Red Hat Mono",monospace}
+</style>
+<section id="exos" class="band sec"><div class="wrap">
+ <h2>Exercices corrigés, format annales</h2>
+ <p class="lead">Méthode type pour l'exercice boîte blanche : 1) numéroter les blocs, 2) tracer le graphe, 3) V(G) par deux formules pour vérifier, 4) jeux minimaux par critère, du plus faible au plus fort. Essaie avant d'ouvrir la solution.</p>
+
+ <div class="card exo"><h3>TD3 ex.1 — deux if successifs</h3>
+  <pre class="code">if C1 then WRITE(C1) ; if C2 then WRITE(C2)</pre>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <div class="grid2"><pre class="mermaid">
+flowchart TD
+  A{"1 · C1 ?"} -->|V| B["2 · WRITE C1"]
+  A -->|F| C{"3 · C2 ?"}
+  B --> C
+  C -->|V| D["4 · WRITE C2"]
+  C -->|F| E["5 · END"]
+  D --> E
+   </pre><div><p>5 nœuds, 6 arcs → <b>V = 6 − 5 + 2 = 3</b> (= 2 prédicats + 1).</p><ul><li>Instructions : (V,V) → 1 test</li><li>Conditions : (V,V), (F,F) → 2</li><li>Branches : (V,V), (F,F) → 2</li><li>Chemins : VV, VF, FV, FF → 4</li></ul><p class="qmeta">Remarque : 4 chemins &gt; V(G) = 3 ; V(G) compte les chemins <i>indépendants</i>.</p></div></div>
+  </details></div>
+
+ <div class="card exo"><h3>TD3 ex.2 — condition composée C1 OR C2</h3>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <p>3 nœuds (décision, WRITE, END), 3 arcs → <b>V = 2</b>. Instructions : (V,F). Conditions : (V,F) et (F,V) couvrent chaque condition à V et à F, mais la décision vaut toujours vrai : <b>la branche « faux » n'est jamais prise</b>. Branches : (V,F) et (F,F). Conditions/décisions : (V,V) et (F,F). Chemins : 2.</p>
+  </details></div>
+
+ <div class="card exo"><h3>TD3 ex.3 — PGCD d'Euclide</h3>
+  <pre class="code">READ(x); READ(y); while not(x=y) do if x&gt;y then x:=x-y else y:=y-x; pgcd:=x</pre>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <div class="grid2"><pre class="mermaid">
+flowchart TD
+  A["1 · READ x, y"] --> B{"2 · x ≠ y ?"}
+  B -->|V| C{"3 · x > y ?"}
+  C -->|V| D["4 · x := x − y"]
+  C -->|F| E["5 · y := y − x"]
+  D --> B
+  E --> B
+  B -->|F| F["6 · pgcd := x"]
+   </pre><div><p>6 nœuds, 7 arcs → <b>V = 3</b>.</p><ul><li>Instructions = branches = conditions : <b>(x=3, y=2)</b> → x=1, puis y=1, puis sortie : un seul test suffit</li><li>Chemins : infinis à cause de la boucle → on passe aux i-chemins</li><li>2-chemins (0, 1, 2 tours) : (1,1), (2,1), (3,2) et (2,3)…</li></ul></div></div>
+  </details></div>
+
+ <div class="card exo"><h3>Final A2022 ex.1 — tableau d'âges (malloc)</h3>
+  <pre class="code">scanf(nombreDAmis); if(n&gt;0){ ageAmis=malloc(n*sizeof(long)); if(ageAmis==NULL) exit(0);
+  for(i=0;i&lt;n;i++) scanf(age[i]); printf(...); for(i=0;i&lt;n;i++) printf(age[i]); free(ageAmis);} return 0;</pre>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <div class="grid2"><pre class="mermaid">
+flowchart TD
+  N1["1 · init, printf, scanf n"] --> N2{"2 · n > 0 ?"}
+  N2 -->|F| N13["13 · return 0"]
+  N2 -->|V| N3["3 · malloc"] --> N4{"4 · NULL ?"}
+  N4 -->|V| N5["5 · exit 0"]
+  N4 -->|F| N6["6 · i = 0"] --> N7{"7 · i &lt; n ?"}
+  N7 -->|V| N8["8 · lire âge, i++"] --> N7
+  N7 -->|F| N9["9 · printf, i = 0"] --> N10{"10 · i &lt; n ?"}
+  N10 -->|V| N11["11 · afficher âge, i++"] --> N10
+  N10 -->|F| N12["12 · free"] --> N13
+   </pre><div><p>13 nœuds, 15 arcs, 1 entrée, <b>2 sorties</b> (exit et return) → V = 15 − 13 + 1 + 2 = <b>5</b> ; vérification : 4 prédicats + 1 = 5.</p><ul><li>Instructions : n=2 (âges 20, 30) + n énorme pour que malloc renvoie NULL → 2 tests</li><li>Branches : on ajoute n=0 (ou négatif) → 3 tests</li><li>1-chemins (boucles 0 ou 1 fois) : n=0, n=1, n énorme. Boucles à 0 tour avec n&gt;0 : impossible, chemin infaisable</li></ul><p class="qmeta">À signaler : exit(0) sur erreur renvoie un code de succès ; scanf non vérifié.</p></div></div>
+  </details></div>
+
+ <div class="card exo"><h3>Final A2018 ex.3 — recherche dans un tableau</h3>
+  <pre class="code">read(i, E, a[1], a[2]); found:=false; while i&lt;=2 do begin if a[i]=E then found:=true else found:=false; i:=i+1 end; writeln(found)</pre>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <div class="grid2"><pre class="mermaid">
+flowchart TD
+  A["1 · read, found := false"] --> B{"2 · i ≤ 2 ?"}
+  B -->|V| C{"3 · a[i] = E ?"}
+  C -->|V| D["4 · found := true"]
+  C -->|F| E["5 · found := false"]
+  D --> F["6 · i := i + 1"]
+  E --> F
+  F --> B
+  B -->|F| G["7 · writeln found"]
+   </pre><div><p>7 nœuds, 8 arcs → <b>V = 3</b> : complexité faible (1-10), code simple et testable.</p><ul><li>Instructions, conditions, branches : i=1, E=5, a=[5,3] (tour 1 vrai, tour 2 faux, puis sortie)</li><li>Chemins/i-chemins : i=3 (0 tour), i=2 avec a[2]=E et ≠E (1 tour), i=1 avec les 4 combinaisons (2 tours)</li></ul><div class="key">Faute révélée : avec a=[5,3], E=5, le programme affiche false alors que 5 est présent. Le else écrase found.</div></div></div>
+  </details></div>
+
+ <div class="card exo"><h3>Final A2018 ex.2 — fonction Lendemain (1582 &lt; année &lt; 3000)</h3>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <table class="stack"><thead><tr><th>Entrée</th><th>Classes valides</th><th>Classes invalides</th></tr></thead><tbody>
+    <tr><td>Jour</td><td>1-27, 28, 29, 30, 31</td><td>&lt; 1, &gt; 31</td></tr>
+    <tr><td>Mois</td><td>mois à 30 j, mois à 31 j sauf décembre, décembre, février</td><td>&lt; 1, &gt; 12</td></tr>
+    <tr><td>Année</td><td>bissextile non séculaire (2004), séculaire ÷400 (2000), séculaire non ÷400 (1900), non bissextile (2001)</td><td>≤ 1582, ≥ 3000</td></tr>
+   </tbody></table>
+   <p><b>Jeux minimaux (exemples)</b> : 15/06/2001 → 16/06 ; 30/04/2001 → 01/05 ; 31/01/2001 → 01/02 ; 31/12/2001 → 01/01/2002 ; 28/02/2001 → 01/03 ; 28/02/2004 → 29/02 ; 29/02/2004 → 01/03 ; 28/02/2000 → 29/02 ; 28/02/1900 → 01/03 ; 31/12/2998 → 01/01/2999. Invalides, un seul défaut à la fois : 31/04/2001, 30/02/2004, 29/02/2001, 0/05/2001, 32/01/2001, 15/13/2001, 15/06/1582, 15/06/3000.</p>
+  </details></div>
+
+ <div class="card exo"><h3>Final A2022 ex.2 — four à micro-ondes</h3>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <div class="grid2"><pre class="mermaid">
+stateDiagram-v2
+  [*] --> Arret
+  Arret --> Marche : porte fermée et t ≠ 0
+  Marche --> Pause : ouvrir porte (lumière ON, t figé)
+  Pause --> Marche : fermer porte (lumière OFF)
+  Marche --> Arret : t atteint 0
+  Arret --> Ouvert : ouvrir porte (lumière ON)
+  Ouvert --> Arret : fermer porte (lumière OFF)
+   </pre><div><table><tbody><tr><td>t (s)</td><td>valides : 0 ; 1-300 ; limites 1, 299, 300 — invalides : &lt; 0, &gt; 300</td></tr><tr><td>Température</td><td>I, II, III, IV — invalide : autre position</td></tr><tr><td>Porte</td><td>ouverte, fermée</td></tr><tr><td>Événements</td><td>changer t en marche, ouvrir/fermer en marche, décompte jusqu'à 0</td></tr></tbody></table><p>Un test par transition et par classe (ex. porte fermée + t=0 → ne chauffe pas ; ouvrir à t=120 → arrêt, t reste 120, lumière ON ; refermer → reprend à 120).</p></div></div>
+  </details></div>
+
+ <div class="card exo"><h3>TD2 ex.2 — faute, erreur ou défaillance ?</h3>
+  <pre class="code">if x then r := t   /* faute : on voulait t+10 */ else r := t+5;  rep := (r &lt; 20)</pre>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <ul><li>Ni erreur ni défaillance : x = false (le code fautif n'est pas exécuté)</li><li>Erreur sans défaillance : x = true, t = 5 → r = 5 au lieu de 15, mais rep = true dans les deux cas</li><li>Erreur et défaillance : x = true, t = 15 → r = 15 (rep = true) au lieu de 25 (rep = false)</li></ul>
+  </details></div>
+
+ <div class="card exo"><h3>TD1 ex.3 — effet de bord</h3>
+  <details class="sol"><summary>Voir le corrigé</summary>
+   <p>A := 1 ; B := F1 + F2 → F1 met A à 2 et renvoie 2, F2 met A à 4 et renvoie 4 → <b>B = 6</b>. B := F2 + F1 → 2 puis 3 → <b>B = 5</b>. L'addition n'est plus commutative à cause des variables globales, et l'ordre d'évaluation dépend du compilateur : c'est la règle « pas d'effet de bord ».</p>
+  </details></div>
+</div></section>
+
+<footer class="band" style="background:var(--navy);color:#c9d2ee;font-size:14px"><div class="wrap">Synthèse construite à partir des cours 1 à 7, TD 1, 2, 3, 5, des supports JUnit, JMeter, Stryker et des finaux A2018 et A2022 d'AI03. Les corrigés sont proposés par cette page, ce ne sont pas les corrigés officiels.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+{
+const Q=[
+{c:'c1',q:"Quelle est la bonne chaîne de causalité ?",o:["Défaillance → erreur → faute","Faute → erreur → défaillance","Erreur → faute → défaillance","Faute → défaillance → erreur"],a:1,e:"La faute (cause) active une erreur (état interne), qui devient défaillance quand elle franchit la frontière du système."},
+{c:'c1',q:"Une erreur latente, c'est…",o:["une faute dans la spécification","un état erroné pas encore détecté","une défaillance observée par l'utilisateur","un bug de compilation"],a:1,e:"L'erreur est un état susceptible d'entraîner une défaillance ; elle peut être latente ou détectée."},
+{c:'c1',q:"« Construisons-nous le bon produit ? » correspond à…",o:["la vérification","la validation","l'inspection","l'audit"],a:1,e:"Validation = conformité aux besoins réels. Vérification = « le construisons-nous bien ? », conformité à la spécification."},
+{c:'c1',q:"Écrire if (a>b) au lieu de if (a<b) est une faute de…",o:["calcul","logique","interface","définition des données"],a:1,e:"Mauvaise expression d'un prédicat = faute de logique."},
+{c:'c1',q:"Appeler la procédure P1 au lieu de P2 est une faute…",o:["d'interface","de calcul","d'entrée/sortie","de logique"],a:0,e:"Mauvaise communication entre composants internes = interface."},
+{c:'c1',q:"Selon la loi de Pareto appliquée au test…",o:["80 % des fautes causent 20 % des défaillances","20 % des fautes causent 80 % des défaillances","le test coûte 80 % du projet","80 % du code est inutile"],a:1,e:"80 % du temps d'exécution se passe dans 20 % du code, d'où 20 % des fautes → 80 % des défaillances."},
+{c:'c1',q:"La programmation tolérante aux fautes relève de…",o:["la prévention des fautes","l'élimination des fautes","l'inhibition des fautes","l'assurance qualité"],a:2,e:"Inhibition : pendant l'exécution, on détecte et récupère les défaillances."},
+{c:'c1',q:"(ISTQB) Différence entre re-test et test de non-régression ?",o:["Le re-test rejoue un test ; la non-régression cherche des effets de bord inattendus","Le re-test cherche des effets de bord ; la non-régression rejoue les tests","Le re-test est fait plus tôt","Le re-test est fait par les développeurs"],a:0,e:"C'est la réponse attendue de l'exemple ISTQB du cours 1."},
+{c:'c1',q:"Quelle part du coût de développement le test représente-t-il environ ?",o:["5 %","10 %","30 à 40 %","80 %"],a:2,e:"30 à 40 % selon le niveau de criticité du logiciel."},
+{c:'c2',q:"Taille recommandée d'une équipe de revue ?",o:["1 personne","3 à 5 personnes","10 personnes","toute l'équipe de dev"],a:1,e:"3 à 5 personnes, différentes de l'équipe de réalisation, pendant quelques heures."},
+{c:'c2',q:"Pendant une inspection, on doit…",o:["trouver et corriger les défauts","trouver les défauts, pas les corriger","réécrire le module","exécuter les tests unitaires"],a:1,e:"Rappel du cours : trouver les défauts, ne pas chercher à les corriger."},
+{c:'c2',q:"En exécution symbolique, que contient le couple associé à une variable ?",o:["(type, valeur)","(garde, valeur symbolique)","(adresse, taille)","(entrée, sortie)"],a:1,e:"La garde est la conjonction des conditions du chemin ; la valeur est une expression des symboles d'entrée."},
+{c:'c2',q:"En suivant la branche else d'une condition C, on ajoute à la condition de chemin…",o:["C","¬C","true","rien"],a:1,e:"Branche then : on ajoute C ; branche else : on ajoute la négation de C."},
+{c:'c2',q:"Valeur symbolique en sortie de « i:=0; s:=0; while i<n: i++; s+=i » ?",o:["s = n₀","s = n₀²","s = n₀(n₀+1)/2","s = 2n₀"],a:2,e:"L'invariant de boucle est s = i(i+1)/2, et i = n₀ en sortie."},
+{c:'c2',q:"Quelle règle de codage NE fait PAS partie des exemples du cours ?",o:["Pas de goto","Pas de variable globale","Toujours utiliser des pointeurs","Tout objet déclaré est initialisé"],a:2,e:"Au contraire : pas de pointeur dans les applications critiques."},
+{c:'c2',q:"Quelle méthode d'IBM repose sur la relecture du code avant les tests ?",o:["Scrum","CleanRoom","TDD","Waterfall"],a:1,e:"CleanRoom : vérification par relectures avant de tester."},
+{c:'c3',q:"L'analyse statique automatique…",o:["exécute le code","modifie le code","n'exécute ni ne modifie le code","remplace les revues"],a:2,e:"Elle analyse le code source sans l'exécuter ni l'altérer, et complète les revues."},
+{c:'c3',q:"« Code inaccessible » appartient à quelle classe de faute détectée statiquement ?",o:["Données","Contrôle","Interface","Mémoire"],a:1,e:"Contrôle : code inaccessible, branchement inconditionnel dans une boucle."},
+{c:'c3',q:"Pourquoi Lint est-il utile pour le C ?",o:["C est fortement typé","C est faiblement typé et ses compilateurs laxistes","C n'a pas de compilateur","Pour exécuter les tests"],a:1,e:"C'est l'argument du cours 3."},
+{c:'c3',q:"Splint signale « Fresh storage q not released before return ». C'est…",o:["un pointeur NULL","une fuite mémoire","une variable non déclarée","un dépassement d'entier"],a:1,e:"Mémoire allouée localement et jamais libérée : memory leak."},
+{c:'c3',q:"À quoi sert un comparateur comme diff en test ?",o:["Calculer V(G)","Vérifier que des résultats de test restent identiques entre versions","Générer des mutants","Mesurer la latence"],a:1,e:"Il isole les changements entre versions et compare les fichiers de résultats."},
+{c:'c4',q:"V(G) d'un graphe à 1 entrée, 1 sortie, 9 arcs et 7 nœuds ?",o:["2","3","4","16"],a:2,e:"9 − 7 + 2 = 4 (exemple du tri du cours 4, aussi égal à 3 prédicats + 1)."},
+{c:'c4',q:"Un nœud prédicat est un nœud qui a…",o:["0 entrée","0 sortie","1 sortie","plus d'une sortie"],a:3,e:"Départ : 0 entrée ; arrêt : 0 sortie ; procédural : 1 sortie ; prédicat : plus d'une."},
+{c:'c4',q:"Un module de V(G) = 25 est…",o:["simple, peu risqué","risque modéré","complexe, risque élevé","intestable"],a:2,e:"Échelle : 1-10 simple, 11-20 modéré, 21-50 élevé, > 50 intestable."},
+{c:'c4',q:"Avec i entrées et s sorties, V(G) vaut…",o:["E − N + 2","E − N + i + s","E + N − 2","P − 1"],a:1,e:"Cas général : arcs − nœuds + i + s."},
+{c:'c4',q:"Pour un code parfaitement structuré, la complexité essentielle vaut…",o:["0","1","V(G)","V(G) − 1"],a:1,e:"1 ≤ ev ≤ V, et ev = 1 si le graphe est D-structuré."},
+{c:'c4',q:"Laquelle N'EST PAS une anomalie de flot de données ?",o:["Utilisation sans affectation","Affectation jamais utilisée","x := x + 1","Redéfinition sans utilisation intermédiaire"],a:2,e:"x := x + 1 utilise x pour le calculer, ce n'est pas une redéfinition sans usage."},
+{c:'c4',q:"V(G) de la fonction sort (if n<2 ; for i ; for j ; if a[i]>a[j]) ?",o:["3","4","5","6"],a:2,e:"4 décisions binaires → P + 1 = 5."},
+{c:'c5',q:"Le KLOC est une métrique…",o:["directe","indirecte","subjective","orientée objet"],a:0,e:"Résultat direct de l'observation. V(G) est indirecte."},
+{c:'c5',q:"Volume de Halstead ?",o:["V = N·log₂(n)","V = n·log₂(N)","V = D·E","V = N1 + N2"],a:0,e:"V = N × log₂(n), avec N = N1+N2 et n = n1+n2."},
+{c:'c5',q:"Difficulté de Halstead ?",o:["(n1/2)·(N2/n2)","(n2/2)·(N1/n1)","N/n","E/V"],a:0,e:"D = (n1/2)·(N2/n2)."},
+{c:'c5',q:"Henry-Kafura calcule…",o:["longueur × (fan-in × fan-out)²","longueur × fan-in + fan-out","V(G) × LOC","N × log₂ n"],a:0,e:"Elle tient compte du contexte du module, à la différence de McCabe."},
+{c:'c5',q:"Un MI de 70 indique une maintenabilité…",o:["faible","modérée","excellente","incalculable"],a:1,e:"< 65 faible, 65 à 85 modérée, ≥ 85 bonne."},
+{c:'c5',q:"Plus le CBO d'une classe est faible…",o:["moins elle est réutilisable","plus elle est réutilisable","plus il faut la tester","plus son DIT augmente"],a:1,e:"Un faible couplage favorise réutilisation et maintenabilité."},
+{c:'c5',q:"La métrique NOC compte…",o:["la profondeur d'héritage","les enfants directs d'une classe","les méthodes pondérées","les classes couplées"],a:1,e:"Number Of Children = descendants immédiats."},
+{c:'c6',q:"(A2018) Les tests boîte noire utilisent…",o:["le code","les commentaires du code","les spécifications","les commentaires de l'équipe"],a:2,e:"Boîte noire : on ne connaît que la spécification."},
+{c:'c6',q:"(A2018) La technique des tests aux limites consiste à…",o:["pousser l'équipe de test","atteindre la limite de maturité","faire fonctionner le logiciel aux limites de ses spécifications","faire tourner le logiciel longtemps"],a:2,e:"On teste aux bornes du domaine fonctionnel, là où se cachent les off-by-one."},
+{c:'c6',q:"(A2018) La couverture de toutes les branches…",o:["recouvre tous les chemins","recouvre toutes les instructions","recouvre toutes les conditions","recouvre les i-chemins"],a:1,e:"Passer par chaque branche fait passer par chaque instruction ; l'inverse est faux."},
+{c:'c6',q:"Le test boîte blanche ne peut pas détecter…",o:["les erreurs de calcul","les omissions par rapport à la spec","les branches mortes","les boucles infinies"],a:1,e:"Il teste ce que le programme fait, pas ce qu'il devrait faire en plus."},
+{c:'c6',q:"Inconvénient principal de la boîte noire ?",o:["Elle ne localise pas l'erreur","Elle nécessite le code","Elle ne détecte pas les omissions","Elle n'est pas réutilisable"],a:0,e:"Elle dit qu'il y a un problème, pas où."},
+{c:'c6',q:"Qu'est-ce que l'oracle ?",o:["Le générateur de jeux de test","Ce qui fournit le résultat attendu pour juger la sortie","Le critère d'arrêt","Un outil de mutation"],a:1,e:"Calcul manuel, spécification exécutable, test dos à dos, contrôle de plausibilité."},
+{c:'c6',q:"max := x dans les deux branches (bug). Quel jeu le révèle ?",o:["{(3,2),(5,3),(10,2)}","{(2,3)}","{(5,5)}","Aucun"],a:1,e:"Un petit jeu pertinent vaut mieux qu'un grand jeu qui ne passe jamais dans le else."},
+{c:'c6',q:"Combien de classes d'équivalence pour le triangle du cours ?",o:["3","4","5","8"],a:2,e:"3 valides (équilatéral, isocèle, scalène) + 2 invalides (valeur négative, inégalité triangulaire violée)."},
+{c:'c6',q:"Pour D = [0..10], les classes sont…",o:["{0..10}","{<0}, {0..10}, {>10}","{0}, {10}","{pairs}, {impairs}"],a:1,e:"Une classe valide et deux invalides."},
+{c:'c6',q:"Aller au-delà de la charge maximale jusqu'à la panne, c'est un test…",o:["de surcharge","unitaire","de non-régression","boîte blanche"],a:0,e:"Il révèle des défauts absents en usage normal."},
+{c:'c6',q:"(C1 OR C2) testé avec (V,F) et (F,V) : que couvre-t-on ?",o:["Toutes les branches","Toutes les conditions mais pas toutes les branches","Tous les chemins","Rien"],a:1,e:"Chaque condition prend V et F, mais la décision vaut toujours vrai : la branche faux n'est jamais prise."},
+{c:'outils',q:"Dans JUnit (version du cours), une méthode de test…",o:["prend des arguments et renvoie un booléen","commence par test, sans argument ni retour","doit s'exécuter dans l'ordre","s'appelle main"],a:1,e:"Repérées par introspection ; l'ordre n'est pas garanti."},
+{c:'outils',q:"Que se passe-t-il quand une assertion échoue dans JUnit ?",o:["Tout s'arrête","La méthode s'interrompt, JUnit passe à la suivante","L'assertion est ignorée","Le test est relancé"],a:1,e:"Les autres méthodes continuent de s'exécuter."},
+{c:'outils',q:"Dans JMeter, où fixe-t-on le nombre d'utilisateurs simulés ?",o:["Sampler","Listener","Thread Group","Assertion"],a:2,e:"Chaque thread simule un utilisateur."},
+{c:'outils',q:"Un mutant « Survived » dans Stryker signifie…",o:["les tests l'ont détecté","aucun test n'a échoué malgré la faute injectée","il ne compile pas","aucun test ne couvre ce code"],a:1,e:"Les assertions sont trop faibles (ou le mutant est équivalent)."},
+{c:'outils',q:"Pourquoi 100 % de couverture ne suffit pas ?",o:["La couverture ne vérifie pas que les assertions détectent les bugs","C'est impossible à atteindre","Ça ralentit la CI","Ça ne marche qu'en Java"],a:0,e:"C'est le « faux sentiment de sécurité » que le test de mutation met en évidence."},
+{c:'exos',q:"(A2022) V(G) du programme ageAmis (exit + return, 4 prédicats) ?",o:["3","4","5","6"],a:2,e:"15 arcs − 13 nœuds + 1 entrée + 2 sorties = 5 = 4 + 1."},
+{c:'exos',q:"(TD3) V(G) de l'algorithme d'Euclide ?",o:["2","3","4","5"],a:1,e:"6 nœuds, 7 arcs : 7 − 6 + 2 = 3."},
+{c:'exos',q:"(TD1) A:=1 ; B := F1 + F2 avec F1 : A:=A+1, F2 : A:=2A. B vaut ?",o:["5","6","4","7"],a:1,e:"F1 renvoie 2, F2 renvoie 4 → 6 ; dans l'autre ordre, 5. Effet de bord."},
+{c:'exos',q:"(Cours 5) n1=8, n2=5, N2=12 : D vaut ?",o:["4","9,6","12","2,4"],a:1,e:"(8/2)·(12/5) = 4 × 2,4 = 9,6."},
+{c:'exos',q:"(Cours 5) N=26, n=13 : V vaut environ ?",o:["48","96","338","26"],a:1,e:"26 × log₂13 ≈ 26 × 3,7 = 96,2."},
+{c:'exos',q:"(A2018) read(i,E,a[1],a[2]) puis while i≤2 avec if/else : V(G) ?",o:["2","3","4","5"],a:1,e:"7 nœuds, 8 arcs → 3. Complexité faible."}
+];
+const KEY='ai03-quiz-v1';let st={chap:'all',list:[],i:0,ans:[]};
+const $=s=>document.querySelector(s);
+function esc(t){return String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(chap){st={chap,list:shuffle(Q.filter(x=>chap==='all'||x.c===chap)).slice(0,chap==='all'?20:99),i:0,ans:[]};render()}
+function best(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
+function saveBest(p){try{const b=best();if(!(b[st.chap]>=p)){b[st.chap]=p;localStorage.setItem(KEY,JSON.stringify(b))}}catch(e){}}
+const label={c1:'Concepts',c2:'Statique manuelle',c3:'Statique auto',c4:'Graphe & McCabe',c5:'Métriques',c6:'Tests dynamiques',outils:'Outils',exos:'Calculs'};
+function render(){
+ const n=st.list.length;$('#qbar').style.width=(st.ans.filter(x=>x!=null).length/n*100)+'%';
+ if(st.i>=n){
+  const good=st.ans.filter((a,k)=>a===st.list[k].a).length,p=Math.round(good/n*100);saveBest(p);
+  const miss=st.list.map((q,k)=>[q,st.ans[k]]).filter(([q,a])=>a!==q.a);
+  $('#qbody').innerHTML='<div class="score"><div class="big">'+good+' / '+n+'</div><p class="qmeta">Meilleur score sur cette sélection : '+best()[st.chap]+' %</p></div>'+
+  (miss.length?'<div class="miss"><b>À revoir :</b><ul>'+miss.map(([q])=>'<li>'+esc(q.q)+' → <b>'+esc(q.o[q.a])+'</b> · <a href="#'+(q.c==='exos'?'exos':q.c)+'">fiche '+label[q.c]+'</a></li>').join('')+'</ul></div>':'<p style="text-align:center">Sans faute. Passe à un autre chapitre.</p>')+
+  '<div class="qnav"><button class="qbtn" id="again">Nouvelle série</button></div>';
+  $('#again').onclick=()=>start(st.chap);return}
+ const q=st.list[st.i],a=st.ans[st.i];
+ $('#qbody').innerHTML='<div class="qmeta">Question '+(st.i+1)+' / '+n+' · '+label[q.c]+'</div><div class="qq">'+esc(q.q)+'</div><div class="opts">'+
+  q.o.map((o,k)=>'<button class="opt'+(a!=null?(k===q.a?' good':(k===a?' bad':'')):'')+'" data-k="'+k+'"'+(a!=null?' disabled':'')+'><span class="k">'+'ABCD'[k]+'</span><span>'+esc(o)+'</span></button>').join('')+'</div>'+
+  (a!=null?'<div class="expl"><b>'+(a===q.a?'Exact. ':'Pas tout à fait. ')+'</b>'+esc(q.e)+'</div>':'')+
+  '<div class="qnav"><button class="qbtn ghost" id="prev"'+(st.i?'':' disabled')+'>Précédente</button><button class="qbtn" id="next"'+(a!=null?'':' disabled')+'>'+(st.i===n-1?'Voir le score':'Suivante')+'</button></div>';
+ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{st.ans[st.i]=+b.dataset.k;render();$('#next').focus()});
+ $('#prev').onclick=()=>{st.i--;render()};$('#next').onclick=()=>{st.i++;render()};
+}
+$('#quiz-slot').appendChild($('#quiz'));
+$('#qchap').onchange=e=>start(e.target.value);$('#qrestart').onclick=()=>start($('#qchap').value);
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;const k='abcd'.indexOf(e.key.toLowerCase());const b=document.querySelectorAll('.opt')[k];if(b&&!b.disabled)b.click();if(e.key==='Enter'&&document.activeElement===document.body){const nx=$('#next');if(nx&&!nx.disabled)nx.click()}});
+start('all');
+
+// Halstead bars
+const hb=[['N = N1+N2','26',26/96.2],['N̂ estimée','35,6',35.6/96.2],['V volume','96,2',1],['D difficulté','9,6',9.6/96.2*4],['T = E/18 (s)','51',51/96.2]];
+$('#hb').innerHTML=hb.map(r=>'<div class="row"><span>'+r[0]+'</span><span class="bar"><i style="width:'+Math.min(100,r[2]*100)+'%"></i></span><b>'+r[1]+'</b></div>').join('')+'<p class="qmeta" style="margin:8px 0 0">E = D·V ≈ 924 ; B = E^(2/3)/3000 ≈ 0,03 bug. N̂ dépasse N de plus de 30 % : prudence sur les autres mesures. (barre D à l\'échelle ×4)</p>';
+
+// Mermaid
+function dark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+try{if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:dark()?'dark':'neutral',securityLevel:'strict',fontFamily:'Red Hat Text, sans-serif',flowchart:{htmlLabels:true,curve:'basis'}});mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e))}}catch(e){console.log(e)}
+}
+</script>
+</body>
+</html>

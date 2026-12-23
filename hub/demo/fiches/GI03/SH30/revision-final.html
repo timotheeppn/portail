@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr"><head><script>/* vitrine : stockage en mémoire (voir scripts/vitrine-demo.py) */try{localStorage.length}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Révision final SH30</title>
+<meta name="claude:search" content="Page de révision pour le final de l'UV SH30 (analyse financière). On y trouve le barème d'une annale, les notions du cours, une carte des liens entre notions, un schéma de bilan à manipuler, des calculs à faire avec correction, un quiz et le contenu d'une fiche A4. Style journal économique, fond rose pâle, sarcelle et bordeaux. Aussi appelée fiche de révision ou entraînement CAF, FRNG, BFR.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f7e6df);--pap:light-dark(#fff6f3,#2a201c);--teal:light-dark(#0d7680,#17757e);--clar:light-dark(#990f3d,#c93a68);--tt:light-dark(#0b626a,#6fcbd4);--ct:light-dark(#990f3d,#ff92b4);--line:light-dark(#d9b3a8,#5a453d);--dim:light-dark(#f3c9be,#43332c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+h1,h2,h3{line-height:1.1;font-weight:800;margin:0 0 12px}h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:20px}
+p{max-width:68ch;margin:0 0 12px}ul,ol{margin:0 0 12px;padding-left:20px}li{margin-bottom:5px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px}
+button{font:600 16px "Libre Franklin",Arial,sans-serif;min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}small{font-size:14px}.scroll{overflow-x:auto}
+.f{display:block;background:var(--pap);padding:10px 12px;margin:0 0 12px;font-weight:600;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+#bil{display:grid;grid-template-columns:1.1fr 1.1fr .9fr .9fr;gap:5px;height:400px}
+#bil div{position:relative}#bil i{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;text-align:center;font:600 14px/1.2 "Libre Franklin",Arial,sans-serif;padding:2px;overflow:hidden;transition:top .4s,height .4s;border-radius:2px}
+#eq{font-weight:800;font-size:clamp(18px,2.4vw,24px);margin:12px 0 4px}
+.heads{display:grid;grid-template-columns:1.1fr 1.1fr .9fr .9fr;gap:5px;font-size:14px;margin:14px 0 4px;font-weight:600}
+</style>
+<header class="band"><div class="hero">
+<div><h1>Le final SH30 se joue sur la CAF, le FRNG et les tableaux de financement</h1>
+<p>Dans l’annale LBO (janvier 2023), ces trois blocs pèsent 23 points sur 40. Le reste demande surtout d’expliquer et de commenter avec des ordres de grandeur.</p>
+<p>Le schéma est l’idée centrale du cours : le FRNG (ressources stables en trop) paie le BFR, et la trésorerie nette absorbe l’écart. Change d’entreprise pour voir ce qui bouge.</p>
+<nav class="row"><button class="main" data-go="calc">Faire les calculs</button><button data-go="quiz">Faire le quiz</button><button data-go="fiche">Voir la fiche A4</button></nav></div>
+<div><div class="row" id="cases"></div><div class="heads"><span>Actif</span><span>Passif</span><span>FRNG</span><span>BFR et TN</span></div><div id="bil" aria-hidden="true"></div><p id="eq" aria-live="polite"></p><p id="say" style="min-height:3.1em"></p></div>
+</div></header>
+
+<style>.dark{background:var(--teal);color:#fff}.bar{display:grid;grid-template-columns:minmax(0,15em) 1fr 4em;gap:10px;align-items:center;margin-bottom:7px}.bar b{display:block;height:24px;background:#fff;border-radius:2px}@media(max-width:600px){.bar{grid-template-columns:minmax(0,9em) 1fr 3.4em;font-size:14px}}</style>
+<section class="band dark" id="epreuve"><h2>Où sont les points</h2>
+<div class="two"><div id="pts"></div>
+<div><ul><li>2 heures sur table, 60 % de la note de l’UV, étude de cas comme en TD.</li><li>Autorisés au final 2023 : une fiche A4 préparée par toi et le plan comptable général (PCG). Vérifie que c’est toujours le cas cette année.</li><li>Chaque question « expliquez la notion » attend : définition, calcul, puis une phrase sur cette entreprise.</li><li>Note d’où vient chaque chiffre (bilan, compte de résultat, annexe 5, 6 ou 8) : l’énoncé le demande.</li></ul>
+<h3>Découpage conseillé</h3><p>15 min pour lire et annoter les annexes, 75 min pour la partie 1 (30 points), 25 min pour la partie 2 (10 points), 5 min de relecture.</p></div></div></section>
+
+<style>.no{border-top:3px solid var(--ink);padding-top:14px}.pg{color:var(--ct);font-weight:600}.no p:last-child{margin-bottom:0}</style>
+<section class="band" id="cours"><h2>Le cours, notion par notion</h2><p>Pour chacune : la phrase à écrire, la formule, puis en rouge le piège.</p><h3>L’essentiel</h3><p>L’essentiel en six notions, de haut en bas : les deux comptes de départ mènent au plan de financement. Clique sur une notion pour aller à sa fiche.</p>
+<style>.map{background:var(--pap);border-radius:4px;padding:16px;margin-bottom:32px}.map svg{display:block;margin:auto;height:auto}.map .node{cursor:pointer}.map .node:hover,.map .node:focus{opacity:.8}#map2 svg{min-width:580px}.no:target,.no.on{outline:3px solid var(--teal);outline-offset:8px}</style>
+<div id="map" class="map scroll" tabindex="0" role="region" aria-label="Carte des liens entre notions">Chargement de la carte…</div>
+<h3>Toutes les notions</h3><p>Les 12 notions du cours. À gauche, ce qui vient du bilan ; à droite, ce qui vient du compte de résultat. Sur téléphone, fais glisser la carte.</p>
+<div id="map2" class="map scroll" tabindex="0" role="region" aria-label="Carte complète des 12 notions">Chargement de la carte…</div>
+<div class="two" id="notions"></div></section>
+
+<section class="band" style="background:var(--pap)"><h2>CAF : deux chemins, un seul résultat</h2>
+<p>Exemple complet avec LBO, année N, en euros. La méthode ascendante vient du corrigé. J’ai calculé la descendante à partir du compte de résultat : elle retombe sur le même montant, c’est ta vérification le jour J.</p>
+<div class="two"><div><h3>Ascendante : partir du résultat</h3><table id="asc"></table></div><div><h3>Descendante : partir de l’EBE</h3><table id="des"></table></div></div></section>
+
+<style>
+#steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));column-gap:32px}.step{border-top:1px solid var(--line);padding:14px 0}.step label{display:block;font-weight:600;margin-bottom:6px}
+.step input{font:16px "Libre Franklin",Arial,sans-serif;min-height:44px;width:8.6em;max-width:100%;padding:8px;background:var(--pap);color:var(--ink);border:1.5px solid var(--ink);border-radius:4px}
+.ok{color:var(--tt);font-weight:600}.ko{color:var(--ct);font-weight:600}.rep{margin:8px 0 0}
+.data{columns:2 320px;column-gap:32px}.data table{break-inside:avoid;margin-bottom:16px}
+</style>
+<section class="band" id="calc"><h2>À toi de calculer</h2><p>Écris ta réponse, puis vérifie (1 % d’écart accepté). Tes réponses restent dans ce navigateur.</p>
+<div class="row" id="sets"></div><p id="intro" style="margin-top:16px"></p><div id="data"></div><div id="steps"></div><p id="score" class="ok"></p></section>
+
+<style>#qbox{background:var(--bg);color:var(--ink);padding:clamp(18px,3vw,34px);border-radius:4px}#qbox h3{font-size:24px;max-width:32em}#opts{display:grid;gap:8px;margin:16px 0}#opts button{text-align:left}#opts .good{background:var(--teal);color:#fff;border-color:var(--teal)}#opts .bad{background:var(--clar);color:#fff;border-color:var(--clar)}#why{min-height:4.6em}</style>
+<section class="band" id="quiz" style="background:var(--clar);color:#fff"><h2>Quiz sur les pièges</h2><p>Les questions ratées reviennent à la fin de la série.</p>
+<div id="qbox"><small id="qn"></small><h3 id="qq"></h3><div id="opts"></div><p id="why" aria-live="polite"></p><div class="row"><button class="main" id="next">Suivante</button><button id="again">Recommencer</button></div></div></section>
+
+<section class="band" id="diag"><h2>Rédiger le diagnostic : la question la plus ouverte</h2>
+<p>Au final LBO, « que pensez-vous de la situation ? » valait 5 points. Avance dans cet ordre, un chiffre par phrase.</p>
+<div class="scroll"><table><thead><tr><th>Ce que tu regardes</th><th>Repère du cours</th><th class="n">LBO</th><th class="n">IC</th></tr></thead><tbody>
+<tr><td>CA sur un an</td><td>à comparer au secteur</td><td class="n">+7 %</td><td class="n">−28 %</td></tr>
+<tr><td>Personnel / VA</td><td>partage de la valeur</td><td class="n">55 %</td><td class="n">81 %</td></tr>
+<tr><td>Ressources stables / emplois stables</td><td>supérieur à 1</td><td class="n">1,7</td><td class="n">2,0</td></tr>
+<tr><td>Endettement / ressources propres</td><td>inférieur à 1</td><td class="n">0,15</td><td class="n">0,30</td></tr>
+<tr><td>Endettement / CAF</td><td>inférieur à 4</td><td class="n">1,0</td><td class="n">6,1</td></tr>
+<tr><td>Usure du corporel (A&amp;P / brut)</td><td>faut-il réinvestir ?</td><td class="n">57 %</td><td class="n">84 %</td></tr>
+</tbody></table></div><p><small>Ratios calculés à partir des comptes fournis, année N. Les corrigés ne les donnent pas tous.</small></p>
+<div class="two"><div><h3>LBO : en position d’investir</h3><p>Elle dégage 2,7 M€ de CAF, renforce son FRNG de 1,2 M€, rémunère ses actionnaires (800 k€) et emprunte à environ 3 %. Points de vigilance : brevets amortis à plus de 75 %, corporel à 57 %, export autour de 10 % du CA.</p></div>
+<div><h3>IC : beaucoup de cash, mais emprunté</h3><p>Le FRNG gagne 3,0 M€, presque entièrement grâce à un emprunt de 3 M€ reçu en N. La trésorerie (4,0 M€) ne vient donc pas de l’activité : le CA chute de 28 % et il faudrait 6 années de CAF pour rembourser.</p></div></div></section>
+
+<style>.fiche{background:var(--pap);padding:clamp(16px,3vw,32px);border-radius:4px}.fiche h3{margin-top:14px}.fiche li{font-size:15px;line-height:1.45}</style>
+<section class="band" style="background:var(--dim)" id="fiche"><h2>Le contenu de ta fiche A4</h2><p>Recopie-la à la main : c’est déjà réviser. Le PCG étant autorisé, n’y recopie pas la liste des comptes.</p>
+<div class="two" id="fi"></div><p style="margin-top:16px"><button id="copy">Copier le texte</button> <span id="cp" aria-live="polite"></span></p></section>
+
+<section class="band" id="err"><h2>Ne te laisse pas piéger par les documents</h2><p>En recalculant les corrigés, j’ai trouvé ces incohérences. À vérifier avec ta prof si l’une te gêne.</p><ul id="errs"></ul>
+<h3 style="margin-top:24px">À traiter en dernier</h3><p>Le sujet AQ vient de l’UV GE24. Ses questions sur la CAF, le FRNG et le tableau de financement t’entraînent bien. Le crédit d’impôt recherche (CIR) n’apparaît pas dans le plan du cours SH30 : garde-le pour la fin.</p></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),fr=(n,d=0)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d}).replace('-','−');
+let S={v:{},c:{},set:'ic',q:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem('sh30')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('sh30',JSON.stringify(S))}catch(e){}};
+
+/* schéma : es, ac, ta | rs, dc, tp */
+const B=[
+['Foistroi N','k€',2000,887,100,2493,410,84,'Situation équilibrée : le FRNG couvre tout juste le BFR.'],
+['Foistroi N+1','k€',2250,1629,70,3172,288,489,'Le FRNG augmente, mais le BFR presque trois fois plus vite : la trésorerie plonge.'],
+['Foistroi N+2','k€',2900,1910,79,3963,797,129,'Nouvelle hausse du FRNG et baisse du BFR : la trésorerie revient près de zéro.'],
+['LBO N','k€',11932,8602,2795,20134,3195,0,'Haut de bilan solide. Les stocks (5,1 M€) expliquent l’essentiel du BFR.'],
+['APC N','€',60870,33465,2310,70433,26212,0,'La boulangerie a investi 50 k€ : son FRNG tombe de 26 653 à 9 563 €.'],
+['IC N','k€',6678,6028,3958,13167,3497,0,'La trésorerie est gonflée par un emprunt de 3 M€ reçu pendant l’année.']];
+const blk=(t,h,c,l)=>`<i style="top:${t}%;height:${h}%;background:${c};color:${c.includes('dim')?'var(--ink)':'#fff'}">${h>6?l:''}</i>`;
+const show=k=>{const[n,u,es,ac,ta,rs,dc,tp,s]=B[k],T=es+ac+ta,p=x=>x/T*100,f=rs-es,b=ac-dc,t=ta-tp;
+$('bil').innerHTML='<div>'+blk(0,p(es),'var(--teal)','Emplois stables')+blk(p(es),p(ac),'var(--dim)','Actif circulant')+blk(p(es+ac),p(ta),'var(--clar)','Trésorerie')+'</div><div>'+blk(0,p(rs),'var(--teal)','Ressources stables')+blk(p(rs),p(dc),'var(--dim)','Dettes circulantes')+blk(p(rs+dc),p(tp),'var(--clar)','Trésorerie de passif')+'</div><div>'+blk(p(es),p(f),'var(--teal)','FRNG')+'</div><div>'+blk(p(es),p(Math.min(b,f)),'var(--dim)','BFR')+blk(p(es+Math.min(b,f)),p(Math.abs(t)),'var(--clar)',t<0?'TN négative':'TN')+'</div>';
+$('eq').textContent=`FRNG ${fr(f)} = BFR ${fr(b)} ${t<0?'−':'+'} TN ${fr(Math.abs(t))} ${u}`;$('say').textContent=s;
+[...$('cases').children].forEach((e,i)=>e.setAttribute('aria-pressed',i==k))};
+$('cases').innerHTML=B.map((b,i)=>`<button data-k="${i}">${b[0]}</button>`).join('');
+$('cases').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.k)};show(1);
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView());
+
+$('pts').innerHTML=[['CAF (Q4, Q5)',10],['Tableaux T1 et T2',8],['Plan de financement',6],['Diagnostic (Q8)',5],['FRNG et sa variation',5],['SIG et charges fixes',4],['Lecture du bilan (Q1)',2]].map(x=>`<div class="bar"><span>${x[0]}</span><b style="width:${x[1]*10}%"></b><span>${x[1]} pts</span></div>`).join('');
+
+const N=[
+['Bilan','Photo du patrimoine à une date. À l’actif, ce que l’entreprise possède ; au passif, auprès de qui elle se finance.','Actif net = brut − A&P = total du passif<br>Réserves N = réserves N−1 + résultat N−1 − dividendes','Immobilisations et stocks sont hors taxes ; créances clients et dettes fournisseurs sont TTC.'],
+['Compte de résultat','Film de l’année, hors taxes : produits moins charges, en trois étages (exploitation, financier, exceptionnel).','Variation de stock achats = initial − final<br>Production stockée = final − initial','Les deux signes sont inversés. Une variation de stock de matières négative veut dire que le stock a augmenté.'],
+['Amortissement et provision','L’amortissement chiffre la perte de valeur irréversible due à l’usure et à l’obsolescence. La provision couvre un risque réversible.','A&P N = A&P N−1 + dotations − reprises<br>Dotation linéaire = valeur HT / durée, au prorata des mois','La valeur brute au bilan ne change jamais : c’est la 2e colonne qui grossit. Les terrains ne s’amortissent pas.'],
+['TVA et budget de trésorerie','L’entreprise collecte la TVA pour l’État : ce n’est ni un produit, ni une charge. Le budget suit les flux TTC au moment du paiement.','TVA à décaisser (payée en M+1) = collectée − déductible<br>TVA contenue dans un TTC = TTC / (1 + t) × t','Équipement, TVA, remboursement d’emprunt et dividendes sont des décaissements, pas des charges. Les dotations, c’est l’inverse.'],
+['Les soldes intermédiaires (SIG)','Ils montrent comment se forme le résultat, étage par étage. La VA est ce que l’entreprise fait elle-même ; l’EBE, ce qui reste après le personnel et les impôts et taxes.','Marge commerciale = ventes march. − (achats march. + Δ stock)<br>Production = vendue + stockée + immobilisée<br>VA = marge + production − (achats MP + Δ stock + autres achats externes)<br>EBE = VA + subv. d’exploitation − impôts et taxes − personnel','L’impôt sur les bénéfices n’entre pas dans l’EBE : seul le compte 63 y est. La subvention d’exploitation s’ajoute après la VA.'],
+['CAF','La richesse générée par l’activité de l’année, disponible pour financer l’entreprise. Première ressource du tableau de financement, elle rassure banquiers et investisseurs.','Résultat + dotations − reprises + VCEAC − PCEA − quote-part de subvention virée<br>ou EBE + produits encaissables − charges décaissables','Ajouter VCEAC et retirer PCEA neutralise la plus ou moins-value de cession. Les transferts de charges ne sont pas des reprises : ne les retire pas.'],
+['FRNG, BFR et trésorerie nette','Le FRNG est l’excédent des ressources stables sur les emplois stables. Le BFR naît des décalages de paiement et des stocks.','FRNG = (capitaux propres + provisions + A&P de l’actif + dettes financières) − immobilisations brutes<br>BFR = actif circulant − dettes circulantes<br>TN = trésorerie d’actif − trésorerie de passif<br>FRNG = BFR + TN','Immobilisations en brut, donc A&P ajoutés aux ressources. Retire les découverts des dettes financières. Ici, les VMP sont comptées dans le BFR hors exploitation.'],
+['Tableau de financement T1','Il liste les nouvelles ressources stables de l’année et ce qu’elles ont financé. Le solde est la variation du FRNG.','Ressources : CAF + cessions (PCEA) + capital et subventions + nouveaux emprunts<br>Emplois : dividendes + acquisitions + remboursements','Cession au prix de vente (PCEA), pas en valeur d’origine. Retire des acquisitions les virements internes d’immobilisations en cours.'],
+['Tableau de financement T2','Il explique à quoi a servi la variation du FRNG : stocks, créances, dettes, trésorerie.','Solde = dégagement − besoin<br>Δ FRNG = Δ BFR + Δ TN','Créances ou stocks en hausse : besoin. Dettes en hausse : dégagement. Dans T2, un besoin apparaît en négatif.'],
+['Seuil de rentabilité','Le chiffre d’affaires pour lequel l’entreprise ne fait ni bénéfice ni perte : la marge sur coût variable couvre exactement les charges fixes.','T = (CA − charges variables) / CA<br>Seuil = charges fixes / T<br>Point mort en jours = seuil / CA × 360','Dotations et intérêts sont des charges fixes. Les corrigés y ajoutent aussi la participation et l’impôt.'],
+['Plan de financement','Des tableaux de financement juxtaposés sur 3 ou 4 ans, pour vérifier que le projet est finançable chaque année.','Δ BFR = jours / 360 × variation du CA<br>Δ TN = Δ FRNG − Δ BFR, puis on cumule<br>CAF prévisionnelle = résultat net + dotations','Le BFR porte sur la variation du CA, pas sur le CA. Le dividende versé en N+1 vient du résultat de N.'],
+['Ratios de rotation','Ils expliquent le BFR en jours : stocks, clients, fournisseurs.','Clients = (créances + EENE) / CA TTC × 360<br>Fournisseurs = dettes / achats et services TTC × 360<br>Stock = stock moyen / coût d’achat × 360','Bilan TTC, compte de résultat HT : remets le CA et les achats en TTC avant de diviser.']];
+$('notions').innerHTML=N.map((n,i)=>`<article class="no" id="n${i}" tabindex="-1"><h3>${n[0]}</h3><p>${n[1]}</p><span class="f">${n[2]}</span><p class="pg">${n[3]}</p></article>`).join('');
+
+/* carte mermaid : l'identifiant nX renvoie à la notion X */
+const G=`flowchart TD
+n1["Compte de résultat"]:::a
+n0["Bilan"]:::a
+n5["CAF"]:::c
+n6["FRNG, BFR, TN"]:::c
+n7["Tableaux T1 et T2"]:::c
+n10["Plan de financement"]:::d
+n1 -->|"résultat ou EBE"| n5
+n0 -->|"valeurs brutes"| n6
+n5 -->|"1re ressource"| n7
+n6 -->|"variations sur l’année"| n7
+n7 -->|"répétés chaque année"| n10`;
+const G2=`flowchart TD
+n2["Amortissement"]:::a
+n3["TVA, trésorerie"]:::a
+n1["Compte de résultat"]:::a
+n0["Bilan"]:::a
+n9["Seuil de rentabilité"]:::b
+n4["SIG"]:::b
+n5["CAF"]:::c
+n6["FRNG, BFR, TN"]:::c
+n11["Ratios de rotation"]:::b
+n7["Tableau T1"]:::c
+n8["Tableau T2"]:::c
+n10["Plan de financement"]:::d
+n2 -->|"dotation"| n1
+n2 -->|"A&P cumulés"| n0
+n3 -->|"créances, dettes"| n0
+n1 -->|"charges fixes"| n9
+n1 -->|"étages"| n4
+n4 -->|"EBE"| n5
+n0 -->|"valeurs brutes"| n6
+n6 -->|"BFR en jours"| n11
+n5 -->|"1re ressource"| n7
+n6 -->|"Δ FRNG"| n7
+n6 -->|"Δ BFR, Δ TN"| n8
+n9 -->|"CA à viser"| n10
+n7 --> n10
+n8 --> n10`;
+let mk=0;const carte=async()=>{const st=getComputedStyle(document.body),probe=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+const ink=st.color,pap=probe('--pap'),teal=probe('--teal'),cl=probe('--clar'),dim=probe('--dim');
+mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'"Libre Franklin",Arial,sans-serif',fontSize:'16px',lineColor:ink,textColor:ink,primaryTextColor:ink,edgeLabelBackground:pap},flowchart:{useMaxWidth:true,nodeSpacing:45,rankSpacing:60}});
+const c=(n,f,t)=>`\nclassDef ${n} fill:${f},stroke:${f},color:${t},font-weight:600`.replace(/rgb\((\d+), (\d+), (\d+)\)/g,(_,a,b,d)=>'#'+[a,b,d].map(x=>(+x).toString(16).padStart(2,'0')).join(''));
+for(const[box,src]of[['map',G],['map2',G2]]){const{svg}=await mermaid.render('carte'+mk++,src+c('a',dim,ink)+c('b',pap,ink).replace(/stroke:[^,]+/,'stroke:'+(ink.match(/\d+/g).slice(0,3).reduce((a,x)=>a+(+x).toString(16).padStart(2,'0'),'#')))+c('c',teal,'#ffffff')+c('d',cl,'#ffffff'));
+$(box).innerHTML=svg;$(box).querySelectorAll('.node').forEach(e=>{const i=(e.id.match(/flowchart-n(\d+)-/)||[])[1];if(i==null)return;e.setAttribute('tabindex',0);e.setAttribute('role','button');const go=()=>{document.querySelectorAll('.no.on').forEach(x=>x.classList.remove('on'));const t=$('n'+i);t.classList.add('on');t.scrollIntoView({block:'center'});t.focus({preventScroll:true})};e.onclick=go;e.onkeydown=k=>{if(k.key=='Enter'||k.key==' '){k.preventDefault();go()}}})}};
+const rate=()=>$('map').textContent=$('map2').textContent='La carte n’a pas pu se charger. Les fiches ci-dessous restent complètes.';
+const lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js';lib.onerror=rate;
+lib.onload=()=>{const f=()=>carte().catch(rate);(document.fonts?.ready||Promise.resolve()).then(f);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',f);new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})};document.body.append(lib);
+
+const tab=a=>a.map((r,i)=>`<tr${i==a.length-1?' style="font-weight:800"':''}><td>${r[0]}</td><td class="n">${r[1]<0?'−':i&&i<a.length-1?'+':''}${fr(Math.abs(r[1]))}</td></tr>`).join('');
+$('asc').innerHTML=tab([['Résultat',1802489],['Dotations (exploit., fin., except.)',954614],['Reprises',-51042],['VCEAC',100988],['PCEA',-14082],['Quote-part de subvention',-45914],['CAF',2747053]]);
+$('des').innerHTML=tab([['EBE',3815419],['Autres produits et transferts',110709],['Autres charges de gestion',-5036],['Produits financiers',22726],['Intérêts',-99565],['Exceptionnel de gestion (5 600 − 15 296)',-9696],['Participation et impôt',-1087504],['CAF',2747053]]);
+
+const T=(h,r)=>`<table><thead><tr><th>${h[0]}</th>${h.slice(1).map(x=>`<th class="n">${x}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr><td>${x[0]}</td>${x.slice(1).map(y=>`<td class="n">${typeof y=='number'?fr(y):y}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const X={
+ic:{t:'Cas IC, imprimerie',i:'L’énoncé IC est dans ton dossier, sans corrigé. Les réponses sont mes calculs, vérifiés par recoupement : les deux CAF concordent à 2 € près et FRNG = BFR + TN. Montants en euros.',
+d:'<div class="data">'+T(['Compte de résultat N',''],[['Chiffre d’affaires',17485662],['Production stockée',-155682],['Reprises d’exploitation',29135],['Transferts de charges',91422],['Autres produits',33940],['Achats de matières premières',6107403],['Variation de stock MP',-54580],['Autres achats et charges externes',6777036],['Impôts, taxes',259752],['Salaires',2582927],['Charges sociales',1079661],['Dotations (268 214 + 53 693)',321907],['Autres charges',29076],['Produits financiers',686],['Charges financières',19360],['PCEA',12500],['Quote-part de subvention virée',1811],['Charges except. de gestion',162898],['VCEAC',3737],['Résultat',210299]])+T(['Bilans','N−1','N'],[['Immobilisations brutes',6459797,6677586],['Actif circulant brut hors dispo.',7227210,6027559],['dont clients',5273837,4178313],['Disponibilités',1273606,3958459],['Total A&P de l’actif',4750677,4777980],['Capitaux propres',5128089,5336576],['Provisions de passif',27000,27000],['Dettes financières',69402,3025339],['Dettes circulantes',4985445,3496708]])+T(['Annexes, année N',''],[['Acquisitions',486994],['Nouvel emprunt',3000000],['Remboursements d’emprunts',44063],['Dividendes',0]])+'</div>',
+s:[['Production de l’exercice',17329980,'17 485 662 − 155 682. La production stockée est négative : IC a déstocké.'],
+['Valeur ajoutée',4500121,'17 329 980 − (6 107 403 − 54 580 + 6 777 036).'],
+['EBE',577781,'VA − 259 752 − 2 582 927 − 1 079 661. Le personnel absorbe 81 % de la VA.'],
+['CAF, méthode ascendante',492497,'210 299 + 321 907 − 29 135 + 3 737 − 12 500 − 1 811. La descendante donne 492 495 € (arrondis).'],
+['Plus-value de cession',8763,'PCEA − VCEAC = 12 500 − 3 737.'],
+['FRNG N−1',3515371,'5 128 089 + 27 000 + 4 750 677 + 69 402 − 6 459 797.'],
+['FRNG N',6489309,'5 336 576 + 27 000 + 4 777 980 + 3 025 339 − 6 677 586.'],
+['Total des nouvelles ressources (T1)',3504997,'CAF 492 497 + cession 12 500 + emprunt 3 000 000.'],
+['Total des nouveaux emplois (T1)',531057,'Acquisitions 486 994 + remboursements 44 063. Solde : 2 973 940, soit la variation du FRNG à 2 € près.'],
+['BFR N',2530851,'6 027 559 − 3 496 708.'],
+['Trésorerie nette N',3958459,'Aucun découvert. Contrôle : 2 530 851 + 3 958 459 ≈ 6 489 309.'],
+['Délai de paiement clients, en jours',71.7,'4 178 313 / (17 485 662 × 1,2) × 360 ≈ 72 jours. La créance est TTC, donc le CA aussi.']]},
+pl:{t:'Seuil et plan de financement',i:'Trois cas de tes documents : l’entreprise E (cours), APC Paris (fil rouge) et le projet LBO (final 2023). Pour APC et LBO, réponds en k€.',
+d:'<div class="data">'+T(['Entreprise E',''],[['Chiffre d’affaires (€)',500000],['Charges variables (€)',300000],['Charges fixes (€)',150000]])+T(['APC Paris (k€)','N+1','N+2'],[['Chiffre d’affaires',40,80],['Marge sur coût variable','70 %','70 %'],['Crédit-bail',0,4],['Personnel',15,15],['Dotations',12,12],['Intérêts',1,1],['Participation + impôt',0,12]])+T(['Projet LBO (k€)','N+1','N+2'],[['CA supplémentaire',2000,3000],['Charges variables',400,500],['Charges fixes décaissables',200,200],['Acquisition sur 10 ans','5 000',''],['Emprunt à 3 %','3 000',''],['Remboursement annuel',300,300],['BFR','36 jours','36 jours'],['Impôt','25 %','25 %']])+'</div>',
+s:[['E : seuil de rentabilité, en €',375000,'T = 200 000 / 500 000 = 0,4, puis 150 000 / 0,4.'],
+['E : point mort, en jours',270,'375 000 / 500 000 × 360. Atteint fin septembre si les ventes sont régulières.'],
+['APC Paris : seuil N+1',40,'Charges fixes 28 / 0,7. Le CA prévu est aussi 40 : résultat nul.'],
+['APC Paris : seuil N+2, selon le corrigé',63,'(4 + 15 + 12 + 1 + 12) / 0,7 = 62,9. Sans participation ni impôt, tu aurais 45,7.'],
+['LBO : EBE N+1',1400,'2 000 − 400 − 200.'],
+['LBO : résultat net N+1',608,'1 400 − 500 de dotation − 90 d’intérêts = 810, moins 25 % d’impôt.'],
+['LBO : CAF N+1 (résultat arrondi à 600)',1100,'600 + 500 de dotation.'],
+['LBO : variation de BFR N+2',100,'36 / 360 × (3 000 − 2 000).'],
+['LBO : variation du FRNG N+1, hors montage initial',800,'CAF 1 100 − remboursement 300. Les 5 000 d’acquisition sont dans la colonne t0.'],
+['LBO : variation de trésorerie N+1',700,'800 − 100 de BFR : le corrigé place dès la fin N+1 le besoin lié à la hausse du CA de N+2.']]},
+ba:{t:'Bases du chapitre 1',i:'Les calculs du mini-test, en €, plus un prorata d’amortissement.',
+d:'<div class="data">'+T(['Mini-test',''],[['Achat TTC à 20 %',2880],['Réserves N−1',3000],['Résultat N−1',1000],['Dividendes versés',7],['Stock initial de chaque type',4],['Variation stock marchandises',2],['Variation stock matières',-1],['Production stockée',2]])+T(['Équipements',''],[['A, acheté le 1/1/N−2, sur 3 ans',90000],['B, acheté le 1/10/N, sur 5 ans',60000]])+'</div>',
+s:[['TVA déductible sur l’achat',480,'2 880 / 1,2 × 0,2. Ne prends jamais 20 % du TTC.'],
+['Réserves N',3993,'3 000 + (1 000 − 7).'],
+['Stock final de marchandises',2,'Variation = initial − final, donc 4 − 2.'],
+['Stock final de matières premières',5,'4 − (−1) : l’entreprise a stocké.'],
+['Stock final de produits finis',6,'Production stockée = final − initial, donc 4 + 2.'],
+['A&P de l’équipement A au 31/12/N−1',60000,'Deux dotations de 30 000.'],
+['Dotation N de l’équipement B',3000,'60 000 / 5 × 3/12.'],
+['Valeur nette de B au 31/12/N',57000,'60 000 − 3 000.']]}};
+const num=s=>parseFloat(String(s).replace(/[^\d,.\-−]/g,'').replace('−','-').replace(',','.'));
+const good=(k,i)=>{const v=num(S.v[k+i]),r=X[k].s[i][1];return Math.abs(v-r)<=Math.abs(r)*.01+1e-9};
+const res=i=>{const k=S.set,c=S.c[k+i],s=X[k].s[i],el=$('r'+i);el.innerHTML=!c?'':c=='s'?`<b>${fr(s[1],1)}</b>. ${s[2]}`:good(k,i)?`<span class="ok">Juste.</span> ${s[2]}`:'<span class="ko">Pas encore.</span> Vérifie les signes et l’année, ou affiche la solution.';
+const n=X[k].s.filter((_,j)=>S.c[k+j]=='v'&&good(k,j)).length;$('score').textContent=n?`${n} sur ${X[k].s.length} justes sans la solution`:''};
+const draw=()=>{const k=S.set,x=X[k];$('sets').innerHTML=Object.keys(X).map(j=>`<button data-s="${j}" aria-pressed="${j==k}">${X[j].t}</button>`).join('');$('intro').textContent=x.i;$('data').innerHTML=x.d;
+$('steps').innerHTML=x.s.map((s,i)=>`<div class="step"><label for="a${i}">${s[0]}</label><div class="row"><input id="a${i}" inputmode="text" autocomplete="off"><button data-c="${i}">Vérifier</button><button data-a="${i}">Solution</button></div><p class="rep" id="r${i}" aria-live="polite"></p></div>`).join('');x.s.forEach((s,i)=>{$('a'+i).value=S.v[k+i]||'';res(i)})};
+$('sets').onclick=e=>{const b=e.target.closest('button');if(b){S.set=b.dataset.s;save();draw()}};
+$('steps').oninput=e=>{const i=e.target.id.slice(1),k=S.set+i;S.v[k]=e.target.value;if(S.c[k]=='v'){delete S.c[k];res(i)}save()};
+const check=i=>{if(!$('a'+i).value.trim())return $('a'+i).focus();if(S.c[S.set+i]!='s')S.c[S.set+i]='v';save();res(i)};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)check(b.dataset.c);else{const i=b.dataset.a;S.c[S.set+i]='s';save();res(i)}};
+$('steps').onkeydown=e=>{if(e.key=='Enter'&&e.target.id[0]=='a')check(e.target.id.slice(1))};
+
+/* quiz : bonne réponse en premier, mélangée à l'affichage */
+const Q=[
+['Un remboursement d’emprunt, c’est…',['Un décaissement qui n’est pas une charge','Une charge financière','Une charge d’exploitation'],'Il diminue la dette au bilan. Seuls les intérêts passent en charges financières.'],
+['Le FRNG augmente et le BFR augmente davantage. La trésorerie nette…',['Diminue','Augmente','Ne bouge pas'],'TN = FRNG − BFR. C’est Foistroi en N+1 : TN passe de 16 à −419 k€.'],
+['Dans le bilan fonctionnel, les immobilisations sont prises…',['En valeur brute','En valeur nette','Au prix de revente'],'Les A&P passent dans les ressources stables. Le bilan liquidité, lui, part des valeurs nettes.'],
+['« Variation de stock de matières premières : −1 384 » signifie que…',['Le stock a augmenté de 1 384','Le stock a baissé de 1 384','Les achats ont baissé de 1 384'],'Variation = stock initial − stock final. Chez APC : 2 030 − 3 414.'],
+['La valeur comptable d’un bien cédé (VCEAC) est…',['Une charge calculée, ajoutée au résultat dans la CAF','Un encaissement','Le prix de vente du bien'],'Le prix de vente, c’est le PCEA, que l’on retire. Le couple neutralise la plus ou moins-value.'],
+['Où trouver les acquisitions de l’année ?',['Annexe 5, mouvements des immobilisations','Annexe 8, échéances des dettes','Au compte de résultat'],'Annexe 5 : immobilisations. 6 : amortissements. 7 : provisions. 8 : échéances des créances et dettes.'],
+['Dans T1, une cession d’immobilisation s’inscrit pour…',['Le prix de vente (PCEA)','La valeur brute d’origine','La valeur nette comptable'],'Seul le prix de vente est une nouvelle ressource.'],
+['Les clients paient plus tard. Le BFR…',['Augmente','Diminue','Ne change pas'],'Les créances gonflent l’actif circulant : c’est un besoin.'],
+['Négocier des délais plus longs avec les fournisseurs…',['Réduit le BFR','Augmente le BFR','Augmente le FRNG'],'Plus de dettes circulantes, donc un dégagement.'],
+['La subvention d’exploitation entre dans…',['L’EBE, mais pas la VA','La VA','Les capitaux propres'],'Ce sont les subventions d’investissement qui vont dans les capitaux propres.'],
+['L’impôt sur les bénéfices est déduit pour obtenir…',['Le résultat de l’exercice','L’EBE','Le résultat d’exploitation'],'Dans l’EBE, seuls les impôts, taxes et versements assimilés (compte 63) sont déduits.'],
+['Verser des dividendes…',['Réduit les capitaux propres et décaisse','Est une charge de l’exercice','Réduit la CAF'],'C’est une affectation du résultat N−1 : un emploi dans T1.'],
+['Un équipement en crédit-bail figure…',['En charges externes (loyers), hors actif du bilan','À l’actif immobilisé','Dans les dettes financières du bilan'],'L’analyse fonctionnelle peut le réintégrer : valeur d’origine en emplois stables, équivalents amortissement et dette en ressources.'],
+['Le seuil de rentabilité est atteint quand…',['La marge sur coût variable égale les charges fixes','Le CA égale les charges variables','L’EBE est nul'],'Alors R = T × CA − CF = 0.'],
+['Pourquoi les dotations « financent »-elles l’entreprise ?',['Elles réduisent l’impôt et les dividendes sans décaissement','Elles sont versées par l’État','Elles augmentent le chiffre d’affaires'],'Charge calculée : le résultat baisse, l’argent reste. C’est une incitation à réinvestir.'],
+['La provision se distingue de l’amortissement car elle est…',['Réversible','Toujours exceptionnelle','Décaissée'],'On annule une provision par une reprise si le risque disparaît.'],
+['Le CA passe de 2 000 à 3 000 k€, avec un BFR de 36 jours. Variation de BFR ?',['100 k€','300 k€','200 k€'],'36 / 360 × (3 000 − 2 000). On raisonne sur la variation du CA.'],
+['Un découvert bancaire se classe en…',['Trésorerie de passif','Ressources stables','Dettes fournisseurs'],'Il est noyé dans les emprunts au bilan : retire-le des dettes financières.'],
+['Un ratio endettement / CAF de 6 indique…',['Une dette lourde : le repère du cours est 4','Une très bonne santé','Un BFR négatif'],'C’est le cas d’IC après son emprunt de 3 M€.'],
+['Dans T2, « variation du BFR : −611 748 » (LBO) signifie…',['Un besoin supplémentaire à financer','Un dégagement de trésorerie','Une perte'],'Convention : solde = dégagement − besoin. Le négatif révèle le besoin.']];
+const mix=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const fresh=()=>({o:mix(Q.map((_,i)=>i)),p:0,ok:0,d:{}});
+if(!S.q||!S.q.o||S.q.o.some(i=>!Q[i]))S.q=fresh();let done=false;
+const ask=()=>{const q=S.q;done=false;$('why').textContent='';if(q.p>=q.o.length){$('qn').textContent='Série terminée';$('qq').textContent=`${q.ok} bonnes réponses du premier coup sur ${Q.length}`;$('opts').innerHTML='';$('next').hidden=true;return}
+$('next').hidden=false;const x=Q[q.o[q.p]];$('qn').textContent=`Question ${q.p+1} sur ${q.o.length}`;$('qq').textContent=x[0];$('opts').innerHTML=mix([0,1,2]).map(i=>`<button data-i="${i}">${x[1][i]}</button>`).join('')};
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b||done)return;done=true;const q=S.q,id=q.o[q.p],ok=b.dataset.i=='0';[...$('opts').children].forEach(c=>{if(c.dataset.i=='0')c.className='good'});if(!ok){b.className='bad';q.o.push(id)}else if(!q.d[id])q.ok++;q.d[id]=1;q.p++;save();$('why').innerHTML=`<b>${ok?'Juste.':'Non.'}</b> ${Q[id][2]}`};
+$('next').onclick=()=>{if(!done){const q=S.q;if(q.p<q.o.length-1)q.o.push(q.o.splice(q.p,1)[0]);save()}ask()};
+$('again').onclick=()=>{S.q=fresh();save();ask()};
+
+const F=[['Recto : comprendre et calculer',[
+['SIG',['MC = ventes march. − (achats march. + Δ stock)','PE = vendue + stockée + immobilisée','VA = MC + PE − (achats MP + Δ stock + autres achats ext.)','EBE = VA + subv. expl. − compte 63 − compte 64','R. expl. = EBE + reprises, transferts, autres produits − dotations − autres charges','RCAI = R. expl. + R. financier','R. net = RCAI + R. except. − participation − IS']],
+['CAF',['Ascendante : R + dotations (681, 686, 687) − reprises (781, 786, 787) + VCEAC (675) − PCEA (775) − QP subv. (777)','Descendante : EBE + produits encaissables − charges décaissables','VCEAC = brut − A&P du bien cédé']],
+['Stocks',['MP et marchandises : Δ = SI − SF','Produits finis : production stockée = SF − SI']],
+['Seuil',['T = MSCV / CA ; SR = CF / T ; jours = SR / CA × 360']]]],
+['Verso : structure et financement',[
+['Bilan fonctionnel (brut)',['RS = KP + autres fonds propres + provisions + A&P actif + dettes fin. (hors découverts) + dettes associés','ES = immobilisations brutes + charges à répartir','FRNG = RS − ES = BFR + TN','BFR = AC − dettes circulantes ; TN = TA − TP']],
+['T1',['Emplois : dividendes | acquisitions (A5) | prêts | remboursements (A8)','Ressources : CAF | PCEA | capital et subv. reçue | emprunts (A8) | associés','Solde = Δ FRNG, à contrôler avec les deux bilans']],
+['T2',['Actif en hausse = besoin ; dette en hausse = dégagement','Δ FRNG = Δ BFR + Δ TN']],
+['Plan',['Δ BFR = j / 360 × Δ CA ; CAF = RN + dotations','Δ TN = Δ FRNG − Δ BFR, puis cumul']],
+['Ratios repères',['RS / ES > 1 ; endettement / ressources propres < 1 ; endettement / CAF < 4','Clients : créances / CA TTC × 360 ; fournisseurs : dettes / achats TTC × 360']],
+['Phrase type',['Définition → chiffre → part en % → évolution N−1/N → acteur concerné → conséquence']]]]];
+$('fi').innerHTML=F.map(c=>`<div class="fiche"><h2 style="font-size:24px">${c[0]}</h2>${c[1].map(b=>`<h3>${b[0]}</h3><ul>${b[1].map(l=>`<li>${l}</li>`).join('')}</ul>`).join('')}</div>`).join('');
+$('copy').onclick=()=>navigator.clipboard.writeText(F.map(c=>c[0]+'\n'+c[1].map(b=>'\n'+b[0]+'\n'+b[1].map(l=>'- '+l).join('\n')).join('\n')).join('\n\n')).then(()=>$('cp').textContent='Copié',()=>$('cp').textContent='Copie refusée : sélectionne le texte à la main');
+$('errs').innerHTML=['<b>APC, emprunt E1.</b> Un corrigé compte 11 mensualités jusqu’au 30/09/N−1, les diapos en comptent 12. Seul 12 × 170 redonne les 10 534 € du bilan.','<b>APC, emprunt E2.</b> 7 400 € empruntés et 561 € remboursés dans un corrigé, 8 500 € et 1 660 € dans l’autre. Le solde dû (6 840 €) et la variation du FRNG (−17 090 €) sont les mêmes.','<b>APC, FRNG N−1.</b> Le corrigé écrit 54 488 − 28 228 ; le bilan donne 54 881 − 28 228, qui fait bien 26 653.','<b>APC Paris, seuil de rentabilité.</b> Les 63 et 71 k€ s’obtiennent en comptant la participation et l’impôt dans les charges fixes. Sans eux, on trouve environ 46 k€. Précise ton hypothèse sur ta copie.','<b>LBO, taux d’intérêt.</b> « 0,030 % » est une coquille : 99 565 / 3 341 963 = 0,030, soit 3 %.','<b>AQ (GE24), CAF N+2.</b> De 246 820 à 573 597 €, la hausse est de 132 %, pas de 32 %.'].map(x=>`<li>${x}</li>`).join('');
+const start=d=>{if(d&&d.v)S=d;draw();ask()};
+const h=window.claude?.hot;h?.snapshot?.(()=>S);h?.ready?h.ready(start):start();
+}
+</script></body></html>

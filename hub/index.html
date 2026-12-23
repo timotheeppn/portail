@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- =====================================================================
+  index.html — STRUCTURE DE LA PAGE
+  ---------------------------------------------------------------------
+  Ce fichier ne contient que le « squelette ». Le reste est ailleurs :
+    style.css  -> l'apparence (couleurs, tailles, thème clair/sombre)
+    sites.js   -> la liste des sites par défaut
+    utils.js   -> petites fonctions testées automatiquement
+    app.js     -> le comportement (affichage, recherche, mode édition…)
+  Voir README.md à la racine du dossier Hub pour le mode d'emploi.
+====================================================================== -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portail</title>
+<link rel="icon" href="icon.svg">
+<!-- iPhone : icône et nom quand on ajoute le Portail à l'écran d'accueil -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Portail">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fbe3ee">
+<link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<!-- Applique le thème enregistré AVANT l'affichage (évite un flash).
+     Thème de base : Rose. Anciennes valeurs : light -> lavande, dark -> ambre. Voir app.js §7. -->
+<script>
+  try {
+    // Rien d'enregistré : Rose, le thème de base. « auto » = comme l'appareil.
+    let t = localStorage.getItem("hub-theme") || "rose";
+    t = { light: "lavande", dark: "ambre" }[t] || t;
+    if (["lavande", "ambre", "rose"].includes(t)) document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body>
+<main>
+  <h1 class="sr-only">Portail</h1>
+
+  <div class="bar">
+    <!-- Onglets : visibles seulement quand le serveur a des fiches (app.js §11) -->
+    <div class="tabs" role="tablist" aria-label="Vue">
+      <button class="tab" id="tabSites" type="button" role="tab" aria-controls="sections" aria-selected="true">Sites</button>
+      <button class="tab" id="tabRevision" type="button" role="tab" aria-controls="revision" aria-selected="false">Révision</button>
+    </div>
+    <input id="search" type="search" aria-label="Rechercher un site" autocomplete="off" spellcheck="false"
+           placeholder="Rechercher un site">
+    <!-- Thème + mode édition -->
+    <button class="iconbtn" id="themeBtn" type="button" popovertarget="themeMenu" aria-label="Choisir le thème" title="Choisir le thème">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+    </button>
+    <button class="iconbtn" id="editBtn" type="button" aria-label="Modifier le hub" aria-pressed="false" title="Modifier le hub">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+  </div>
+
+  <!-- Barre d'outils visible seulement en mode édition -->
+  <div class="edit-only toolbar">
+    <button class="btn primary" id="saveBtn" type="button">Enregistrer</button>
+    <button class="btn" id="newSection" type="button">+ Nouvelle section</button>
+    <button class="btn" id="exportBtn" type="button">Exporter (sauvegarde)</button>
+    <button class="btn" id="importBtn" type="button">Importer</button>
+    <button class="btn" id="resetBtn" type="button">Réinitialiser</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+
+  <!-- Les sections sont créées ici par app.js -->
+  <div id="sections" role="tabpanel" aria-labelledby="tabSites"></div>
+  <!-- Onglet Révision : semestres → UE → fiches, créés par app.js §11 -->
+  <div id="revision" role="tabpanel" aria-labelledby="tabRevision"></div>
+  <p id="noResult" class="empty" role="status" hidden>Aucun site trouvé.</p>
+
+  <footer id="foot" role="status"></footer>
+</main>
+
+<!-- Lecteur de fiche, plein écran. La fiche vient de l'autre adresse du serveur
+     et tourne dans un cadre isolé : son code ne peut pas toucher au Portail. -->
+<div id="viewer" hidden>
+  <div class="viewbar">
+    <button class="btn" id="viewBack" type="button">← Révision</button>
+    <span id="viewTitle"></span>
+    <a class="btn" id="viewTab" target="_blank" rel="noopener noreferrer">Ouvrir dans un onglet ↗</a>
+  </div>
+  <iframe id="ficheFrame" title="Fiche de révision"
+          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads"
+          allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
+</div>
+
+<!-- Menu des thèmes (bouton du haut). Gardé dans le navigateur (app.js §7). -->
+<div id="themeMenu" popover role="menu" aria-label="Thème">
+  <p class="menutitle">Thème</p>
+  <button class="themeopt" type="button" role="menuitemradio" data-theme-choice="auto"><span class="chip auto"></span><span>Automatique<small>Lavande le jour, Ambre la nuit</small></span></button>
+  <button class="themeopt" type="button" role="menuitemradio" data-theme-choice="lavande"><span class="chip lavande"></span><span>Lavande<small>Clair, accent bleu-lavande</small></span></button>
+  <button class="themeopt" type="button" role="menuitemradio" data-theme-choice="ambre"><span class="chip ambre"></span><span>Ambre<small>Sombre, noir et ambre</small></span></button>
+  <button class="themeopt" type="button" role="menuitemradio" data-theme-choice="rose"><span class="chip rose"></span><span>Rose<small>Fond dégradé, comme un fond d'écran</small></span></button>
+</div>
+
+<!-- Bouton d'aide, discret, en bas à droite -->
+<button class="iconbtn infobtn" id="infoBtn" type="button" aria-label="Aide : mettre le Portail en page d'accueil" title="Mettre le Portail en page d'accueil">i</button>
+
+<!-- Fenêtre : comment mettre le Portail en page d'accueil -->
+<dialog id="infoDlg" class="info" aria-labelledby="infoTitle">
+  <h3 id="infoTitle">Mettre le Portail en page d'accueil</h3>
+  <p>Adresse à copier : <code class="here"></code></p>
+
+  <details>
+    <summary>Firefox</summary>
+    <ol>
+      <li>Menu <b>☰</b> → <b>Paramètres</b> → <b>Accueil</b>.</li>
+      <li><b>Page d'accueil et nouvelles fenêtres</b> → <b>Adresses web personnalisées</b> → colle l'adresse.</li>
+      <li>Pour les nouveaux onglets aussi : installe l'extension <b>New Tab Override</b> et donne-lui la même adresse.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Google Chrome</summary>
+    <ol>
+      <li>Menu <b>⋮</b> → <b>Paramètres</b> → <b>Au démarrage</b>.</li>
+      <li><b>Ouvrir une page ou un ensemble de pages spécifiques</b> → <b>Ajouter une page</b> → colle l'adresse.</li>
+      <li>Bouton maison : <b>Paramètres</b> → <b>Apparence</b> → <b>Afficher le bouton Accueil</b> → colle l'adresse.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Brave</summary>
+    <ol>
+      <li>Menu <b>☰</b> → <b>Paramètres</b> → <b>Prise en main</b>.</li>
+      <li><b>Au démarrage</b> → <b>Ouvrir une page spécifique</b> → colle l'adresse.</li>
+      <li><b>Page d'accueil</b> → choisis l'adresse personnalisée et colle-la, puis <b>Nouvel onglet</b> → <b>Page d'accueil</b> : chaque nouvel onglet ouvre le Portail.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>iPhone / iPad (comme une app)</summary>
+    <ol>
+      <li>Ouvre l'adresse dans <b>Safari</b>.</li>
+      <li>Touche <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+      <li><b>Sur l'écran d'accueil</b> → si l'option <b>Ouvrir comme app web</b> apparaît, laisse-la activée → <b>Ajouter</b>.</li>
+    </ol>
+    <p class="note">L'icône Portail s'ouvre ensuite en plein écran, sans barre d'adresse. Ses modifications sont gardées dans l'app, à part de Safari.</p>
+  </details>
+
+  <div class="actions">
+    <button class="btn primary" type="button" data-close>Fermer</button>
+  </div>
+</dialog>
+
+<!-- Fenêtre : ajouter / modifier un site -->
+<dialog id="siteDlg" aria-labelledby="siteTitle">
+  <form method="dialog" id="siteForm">
+    <h3 id="siteTitle">Site</h3>
+    <label>Nom<input name="name" required maxlength="60"></label>
+    <label>Adresse (URL)<input name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="exemple.fr" maxlength="2000"></label>
+    <label>Description (facultatif)<input name="sub" maxlength="80"></label>
+    <label>Section<select name="section"></select></label>
+    <p class="error" id="siteError" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Annuler</button>
+      <button class="btn primary" value="ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Fenêtre : ajouter / modifier une section -->
+<dialog id="secDlg" aria-labelledby="secTitle">
+  <form method="dialog" id="secForm">
+    <h3 id="secTitle">Section</h3>
+    <label>Nom<input name="title" required maxlength="60"></label>
+    <div class="label">Couleur</div>
+    <div class="swatches" id="swatches" role="radiogroup" aria-label="Couleur"></div>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Annuler</button>
+      <button class="btn primary" value="ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- L'ordre compte : les données et les outils avant le programme. -->
+<script src="sites.js"></script>
+<script src="utils.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

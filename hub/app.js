@@ -1,0 +1,824 @@
+/* =====================================================================
+ * app.js — COMPORTEMENT DU HUB
+ * ---------------------------------------------------------------------
+ * Sommaire :
+ *   1. Données : chargement / sauvegarde (navigateur + serveur local)
+ *   2. Petits outils pour créer des éléments HTML
+ *   3. Affichage des sections et des sites (render)
+ *   4. Fenêtre « site » (ajouter / modifier)
+ *   5. Fenêtre « section » (ajouter / modifier / déplacer / supprimer)
+ *   6. Mode édition, export, import, réinitialisation
+ *   7. Thème jour / nuit
+ *   8. Recherche
+ *  10. Glisser un lien sur une section pour l'ajouter
+ *  11. Onglet Révision : fiches par semestre et UE, lecteur plein écran
+ *
+ * Règle de sécurité suivie partout : on n'insère JAMAIS du texte venant
+ * de l'utilisateur avec innerHTML, toujours avec textContent. Ça empêche
+ * qu'un nom de site du genre "<script>…" soit exécuté.
+ * ===================================================================== */
+"use strict";
+
+const U = HubUtils;              // fonctions de utils.js
+const STORAGE_KEY = "hub-data-v1";
+const THEME_KEY = "hub-theme";
+let view = "sites";              // onglet affiché : "sites" ou "revision" (voir §11)
+
+/* ---------- 1. Données ------------------------------------------------ */
+
+/** Lit les données enregistrées, ou renvoie la liste par défaut (sites.js). */
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return U.validateData(JSON.parse(raw));
+  } catch (e) {
+    console.warn("Données enregistrées illisibles, retour à la liste par défaut.", e);
+  }
+  return structuredClone(HUB_DEFAULT);
+}
+
+/**
+ * true quand la page est servie par le serveur local (hub_server.py).
+ * Dans ce cas, les données sont AUSSI enregistrées dans data/hub-data.json :
+ * elles sont alors partagées entre Brave et Firefox.
+ */
+let serverMode = false;
+
+/**
+ * Demande les données au serveur (sur ce PC ou sur ton serveur). Renvoie null
+ * s'il n'y en a pas : page ouverte en file://, ou site public sans serveur.
+ */
+async function loadFromServer() {
+  try {
+    const r = await fetch("/api/data", { cache: "no-store" });
+    if (!r.ok) return null;
+    serverMode = true;
+    const d = await r.json();
+    return d ? U.validateData(d) : null;
+  } catch (e) {
+    return null; // page ouverte sans serveur (file://) : pas grave
+  }
+}
+
+/**
+ * Enregistre les données : dans le navigateur, et sur le serveur s'il est là.
+ * Renvoie une promesse : true si c'est bien enregistré (voir bouton Enregistrer).
+ */
+function save() {
+  let ok = true;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+  catch (e) {
+    ok = false;
+    if (!serverMode) alert("Impossible d'enregistrer dans ce navigateur. Utilise « Exporter » pour garder une copie.");
+  }
+  if (!serverMode) return Promise.resolve(ok);
+  return fetch("/api/data", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "X-Hub": "1" }, // X-Hub : voir hub_server.py
+    body: JSON.stringify(data),
+  }).then(r => { if (!r.ok) throw new Error(r.status); return true; })
+    .catch(() => {
+      alert("Le serveur du Hub n'a pas pu enregistrer. Clique sur « Exporter » pour garder une copie de tes changements.");
+      return false;
+    });
+}
+
+/** Les données affichées : une liste de sections { title, color, items }. */
+let data = load();
+
+/* ---------- 2. Petits outils DOM -------------------------------------- */
+
+const $ = sel => document.querySelector(sel);
+
+/** Crée un élément : el("div", "classe", "texte"). Le texte est sûr (textContent). */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/** Bouton texte avec une étiquette pour les lecteurs d'écran. */
+function button(cls, text, label, onClick) {
+  const b = el("button", cls, text);
+  b.type = "button";
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.dataset.focus = label;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/**
+ * Icône d'un site : d'abord la première lettre du nom, puis on essaie de
+ * charger le vrai logo. Si un logo arrive, il remplace la lettre.
+ *
+ * Ordre des essais :
+ *  1. le service de logos de Google, pour chaque domaine de iconDomains()
+ *     (Google reçoit donc le nom de domaine du site, rien d'autre) ;
+ *     quand Google ne connaît pas le logo, il renvoie un globe générique
+ *     de 16 px : on l'ignore (minWidth 17) et on passe au suivant ;
+ *  2. le fichier /favicon.ico du site lui-même (accepté quelle que soit
+ *     sa taille : s'il n'existe pas, le navigateur renvoie une erreur).
+ * Si rien ne marche, la lettre reste.
+ */
+function siteIcon(site) {
+  const box = el("div", "ico", (site.name || "?")[0].toUpperCase());
+  box.setAttribute("aria-hidden", "true");
+  if (U.isWeb(site.url)) {
+    const tries = U.iconDomains(site).map(d => ({
+      src: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=128`, minWidth: 17 }));
+    tries.push({ src: new URL("/favicon.ico", site.url).href, minWidth: 1 });
+    tryIcon(box, tries);
+  }
+  return box;
+}
+
+/**
+ * Essaie les images une par une jusqu'à en trouver une assez grande.
+ * (Pas de loading="lazy" ici : une image différée qui n'est pas encore
+ * dans la page ne se charge jamais.)
+ */
+function tryIcon(box, tries) {
+  if (!tries.length) return;
+  const [first, ...rest] = tries;
+  const img = new Image();
+  img.alt = "";
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => {
+    if (img.naturalWidth >= first.minWidth) { box.textContent = ""; box.classList.add("img"); box.append(img); }
+    else tryIcon(box, rest);
+  };
+  img.onerror = () => tryIcon(box, rest);
+  img.src = first.src;
+}
+
+/* ---------- 3. Affichage ---------------------------------------------- */
+
+/**
+ * Élément à resélectionner après le prochain affichage (voir openSite).
+ * Chaque tuile et bouton porte une clé `data-focus` qui survit au redessin.
+ */
+let returnFocus = null;
+
+/** Redessine toutes les sections. Appelée après chaque modification. */
+function render() {
+  const root = $("#sections");
+  // Au clavier, on garde sa place : sinon la sélection repart en haut de la page.
+  // Fenêtre ouverte : on revient sur l'élément qui l'a ouverte.
+  const dlg = document.querySelector("dialog[open]");
+  const key = dlg ? returnFocus : document.activeElement?.dataset?.focus;
+  root.textContent = "";
+
+  data.forEach((sec, si) => {
+    const section = el("section");
+    section.style.setProperty("--c", `var(--${sec.color})`);
+    if (sec.items.length > 8) section.classList.add("large"); // carte deux fois plus large (style.css §3)
+
+    // Titre de section + boutons d'édition
+    const head = el("div", "sechead");
+    head.append(el("span", "dot"), el("h2", null, sec.title));
+    const tools = el("span", "edit-only");
+    tools.append(
+      button("secbtn", "✎", `Modifier la section ${sec.title}`, () => openSection(si)),
+      button("secbtn", "↑", `Monter la section ${sec.title}`, () => moveSection(si, -1)),
+      button("secbtn", "↓", `Descendre la section ${sec.title}`, () => moveSection(si, 1)),
+      button("secbtn", "🗑", `Supprimer la section ${sec.title}`, () => deleteSection(si)),
+    );
+    head.append(tools);
+    section.append(head);
+
+    // Grille des sites
+    const grid = el("div", "grid");
+    sec.items.forEach((site, ii) => grid.append(siteCell(site, sec, si, ii)));
+
+    const add = button("add edit-only", "+ Ajouter un site", `Ajouter un site dans ${sec.title}`, () => openSite(si, -1));
+    grid.append(add);
+    section.append(grid);
+    dropZone(section, si);
+    root.append(section);
+  });
+
+  filter();
+  // Une fenêtre encore ouverte bloque le reste de la page : on attend sa fermeture.
+  const refocus = () => key && root.querySelector(`[data-focus="${CSS.escape(key)}"]`)?.focus();
+  if (dlg) dlg.addEventListener("close", refocus, { once: true }); else refocus();
+}
+
+/** Une tuile de site (lien + bouton supprimer). */
+function siteCell(site, sec, si, ii) {
+  const cell = el("div", "cell");
+
+  const a = el("a", "tile" + (U.needsCheck(site) ? " todo" : ""));
+  a.href = site.url;
+  a.dataset.focus = `site ${si} ${ii}`;
+  if (site.sub) a.title = site.sub;            // la description, au survol (et lue par .sub)
+  if (U.isWeb(site.url)) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+
+  const txt = el("div", "txt");
+  txt.append(el("div", "name", site.name), el("div", "sub", site.sub || U.hostOf(site.url)));
+  a.append(siteIcon(site), txt);
+
+  // En mode édition, cliquer sur une tuile ouvre la fenêtre de modification.
+  // Sinon, un lien "#" (pas encore d'adresse) ne fait rien.
+  a.addEventListener("click", e => {
+    if (document.body.classList.contains("editing")) { e.preventDefault(); openSite(si, ii); }
+    else if (!U.isWeb(site.url)) e.preventDefault();
+  });
+
+  const del = button("del", "×", `Supprimer ${site.name}`, () => {
+    if (confirm(`Supprimer « ${site.name} » ?`)) { sec.items.splice(ii, 1); save(); render(); }
+  });
+
+  cell.append(a, del);
+  return cell;
+}
+
+/* ---------- 4. Fenêtre « site » --------------------------------------- */
+
+let siteCtx = null; // { si: index de section, ii: index du site ou -1 si nouveau }
+
+/** `prefill` (facultatif) : { name, url } d'un lien glissé sur la section. */
+function openSite(si, ii, prefill) {
+  siteCtx = { si, ii };
+  returnFocus = document.activeElement?.dataset?.focus;
+  const f = $("#siteForm");
+  const site = ii >= 0 ? data[si].items[ii] : { name: "", url: "", sub: "", ...prefill };
+  $("#siteTitle").textContent = ii >= 0 ? "Modifier le site" : "Ajouter un site";
+  $("#siteError").textContent = "";
+  f.elements.name.value = site.name;
+  f.elements.url.value = site.url === "#" ? "" : site.url;
+  f.elements.sub.value = site.sub || "";
+  // Liste déroulante des sections
+  const select = f.elements.section;
+  select.textContent = "";
+  data.forEach((sec, i) => { const o = el("option", null, sec.title); o.value = i; select.append(o); });
+  select.value = si;
+  $("#siteDlg").showModal();
+  f.elements.name.focus();
+}
+
+// « submit » est déclenché par le bouton Enregistrer ou la touche Entrée.
+$("#siteForm").addEventListener("submit", e => {
+  const f = e.target;
+  const url = U.normalizeUrl(f.elements.url.value);
+  if (url === null) {
+    e.preventDefault(); // garde la fenêtre ouverte
+    $("#siteError").textContent = "Adresse invalide. Exemple : exemple.fr ou https://exemple.fr";
+    return;
+  }
+  const { si, ii } = siteCtx;
+  const item = U.keepIcon(data[si].items[ii], { name: f.elements.name.value.trim(), url, sub: f.elements.sub.value.trim() });
+  const target = Number(f.elements.section.value);
+  if (ii >= 0 && target === si) {
+    data[si].items[ii] = item;                // modification sur place
+  } else {
+    if (ii >= 0) data[si].items.splice(ii, 1); // changement de section
+    data[target].items.push(item);
+  }
+  save(); render();
+});
+
+/* ---------- 5. Fenêtre « section » ------------------------------------ */
+
+let secCtx = -1;          // index de la section modifiée, -1 = nouvelle
+let secColor = "work";    // couleur choisie dans la fenêtre
+
+function openSection(si) {
+  secCtx = si;
+  returnFocus = document.activeElement?.dataset?.focus;
+  const sec = si >= 0 ? data[si] : { title: "", color: U.COLORS[data.length % U.COLORS.length] };
+  $("#secTitle").textContent = si >= 0 ? "Modifier la section" : "Nouvelle section";
+  $("#secForm").elements.title.value = sec.title;
+  secColor = sec.color;
+  drawSwatches();
+  $("#secDlg").showModal();
+  $("#secForm").elements.title.focus();
+}
+
+/** Dessine les pastilles de couleur. */
+function drawSwatches() {
+  const box = $("#swatches");
+  box.textContent = "";
+  U.COLORS.forEach(c => {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(c === secColor));
+    b.setAttribute("aria-label", U.COLOR_NAMES[c]);
+    b.style.setProperty("--c", `var(--${c})`);
+    b.addEventListener("click", () => { secColor = c; drawSwatches(); });
+    box.append(b);
+  });
+}
+
+$("#secForm").addEventListener("submit", e => {
+  const title = e.target.elements.title.value.trim();
+  if (secCtx >= 0) Object.assign(data[secCtx], { title, color: secColor });
+  else data.push({ title, color: secColor, items: [] });
+  save(); render();
+});
+
+function moveSection(si, d) {
+  const j = si + d;
+  if (j < 0 || j >= data.length) return;
+  [data[si], data[j]] = [data[j], data[si]];
+  save(); render();
+}
+
+function deleteSection(si) {
+  const sec = data[si];
+  if (confirm(`Supprimer la section « ${sec.title} » et ses ${sec.items.length} site(s) ?`)) {
+    data.splice(si, 1); save(); render();
+  }
+}
+
+// Boutons « Annuler » des deux fenêtres
+document.querySelectorAll("[data-close]").forEach(b =>
+  b.addEventListener("click", () => b.closest("dialog").close()));
+
+$("#newSection").addEventListener("click", () => openSection(-1));
+
+// Bouton « ? » : aide pour mettre le Portail en page d'accueil, avec
+// l'adresse actuelle (ce PC ou le site en ligne) prête à copier.
+$("#infoBtn").addEventListener("click", () => {
+  document.querySelectorAll("#infoDlg .here").forEach(c => { c.textContent = location.href.split("#")[0]; });
+  $("#infoDlg").showModal();
+});
+
+/* ---------- 6. Mode édition / export / import / reset ----------------- */
+
+const FOOT_NORMAL = "Clique sur le crayon pour ajouter, modifier ou supprimer des sites et des sections.";
+const FOOT_EDIT = "Mode édition : clique sur un site pour le modifier. Re-clique sur le crayon pour terminer.";
+$("#foot").textContent = FOOT_NORMAL;
+
+function setEditing(on) {
+  document.body.classList.toggle("editing", on);
+  $("#editBtn").setAttribute("aria-pressed", String(on));
+  $("#foot").textContent = on ? FOOT_EDIT : FOOT_NORMAL;
+}
+$("#editBtn").addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
+
+// Enregistrer : chaque changement est déjà enregistré tout seul ; ce bouton
+// enregistre encore une fois, le confirme et quitte le mode édition.
+$("#saveBtn").addEventListener("click", () => save().then(ok => {
+  if (!ok) return;
+  setEditing(false);
+  $("#foot").textContent = "✓ Modifications enregistrées.";
+}));
+
+// Export : télécharge un fichier hub-sauvegarde.json
+$("#exportBtn").addEventListener("click", () => {
+  const a = el("a");
+  a.download = "hub-sauvegarde.json";
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// Import : lit un fichier .json, le vérifie (validateData) puis l'applique
+$("#importBtn").addEventListener("click", () => $("#importFile").click());
+$("#importFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    data = U.validateData(JSON.parse(await file.text()));
+    save(); render();
+  } catch (err) {
+    alert("Fichier invalide : " + err.message);
+  }
+});
+
+$("#resetBtn").addEventListener("click", () => {
+  if (confirm("Revenir à la liste d'origine ? Tes modifications seront perdues (pense à exporter avant).")) {
+    data = structuredClone(HUB_DEFAULT); save(); render();
+  }
+});
+
+/* ---------- 7. Thème ------------------------------------------------
+ * Quatre choix, dans le menu du bouton du haut (#themeMenu) :
+ *   rose    -> thème de base (rien d'enregistré)
+ *   auto    -> comme l'appareil : Lavande le jour, Ambre la nuit
+ *   lavande -> clair, accent bleu-lavande (comme Jarvis)
+ *   ambre   -> sombre, noir et ambre (comme Jarvis)
+ *   rose    -> fond dégradé rose, comme les fonds d'écran Apple
+ * Le choix est gardé dans le navigateur et appliqué avant l'affichage
+ * par le petit script de index.html. Les couleurs sont dans style.css §2.
+ */
+const THEMES = ["auto", "lavande", "ambre", "rose"];
+const THEME_NAMES = { auto: "automatique", lavande: "Lavande", ambre: "Ambre", rose: "Rose" };
+const BAR_COLORS = { lavande: "#f7f7f9", ambre: "#0e0e10", rose: "#fbe3ee" }; // barre d'état du téléphone
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+function currentTheme() {
+  return document.documentElement.dataset.theme || "auto";
+}
+
+function applyTheme(t) {
+  if (!THEMES.includes(t)) t = "auto";
+  if (t === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}   // « auto » aussi : sans rien, c'est Rose
+  const shown = t === "auto" ? (darkQuery.matches ? "ambre" : "lavande") : t;
+  document.querySelector('meta[name="theme-color"]').content = BAR_COLORS[shown];
+  document.querySelectorAll(".themeopt").forEach(b => b.setAttribute("aria-checked", String(b.dataset.themeChoice === t)));
+  const btn = $("#themeBtn");
+  btn.title = `Thème : ${THEME_NAMES[t]} (clic pour changer)`;
+  btn.setAttribute("aria-label", btn.title);
+}
+
+document.querySelectorAll(".themeopt").forEach(b => b.addEventListener("click", () => {
+  applyTheme(b.dataset.themeChoice);
+  $("#themeMenu").hidePopover();
+}));
+darkQuery.addEventListener("change", () => applyTheme(currentTheme())); // automatique : suit l'appareil
+applyTheme(currentTheme());
+
+/* ---------- 8. Recherche ---------------------------------------------- */
+
+const search = $("#search");
+
+/**
+ * Cache les sites (et les sections vides) qui ne correspondent pas.
+ * Les tuiles sont dans le même ordre que `data` (voir render).
+ */
+function filter() {
+  if (view === "revision") return filterRevision();
+  const q = search.value.trim();
+  let found = 0;
+  document.querySelectorAll("#sections section").forEach((s, si) => {
+    const cells = s.querySelectorAll(".cell");
+    let shown = 0;
+    data[si].items.forEach((site, ii) => {
+      const ok = U.matches(site, data[si].title, q);
+      cells[ii].classList.toggle("hidden", !ok);
+      shown += ok;
+    });
+    s.classList.toggle("hidden", !!q && !shown);
+    found += shown;
+  });
+  $("#noResult").hidden = !q || found > 0;
+}
+search.addEventListener("input", filter);
+
+// Entrée = ouvre le premier site visible ; Échap = vide la recherche
+search.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    const panel = view === "revision" ? "#revision" : "#sections";
+    const a = document.querySelector(`${panel} .cell:not(.hidden) a.tile`);
+    if (a?.target) window.open(a.href, "_blank", "noopener");
+    else if (a) a.click();                       // fiche : s'ouvre dans le lecteur
+  } else if (e.key === "Escape") {
+    search.value = ""; filter();
+  }
+});
+
+/* ---------- Démarrage --------------------------------------------------- */
+render();                       // affichage immédiat (copie du navigateur)
+
+/** Reprend la version du serveur, si elle existe. */
+function syncFromServer() {
+  loadFromServer().then(d => { if (d) { data = d; render(); } });
+}
+syncFromServer();
+// Retour sur l'onglet : relit le serveur, sinon un onglet resté ouvert
+// écraserait les changements faits entre-temps dans l'autre navigateur.
+// Pas pendant qu'une fenêtre d'édition est ouverte (elle vise un site précis).
+document.addEventListener("visibilitychange", () => {
+  if (serverMode && !document.hidden && !document.querySelector("dialog[open]")) syncFromServer();
+});
+
+// Curseur dans la recherche, sauf sur écran tactile (le clavier cacherait la page).
+if (matchMedia("(pointer: fine)").matches) search.focus();
+
+/* ---------- 10. Glisser un lien --------------------------------------
+ * On attrape un lien (cadenas de la barre d'adresse, lien d'une autre page,
+ * favori) et on le lâche sur une section : la fenêtre « Ajouter un site »
+ * s'ouvre, déjà remplie. Le site s'ajoute à la fin de la section.
+ * Les tuiles du Portail lui-même ne sont pas concernées (dragFromPage).
+ */
+let dragFromPage = false;
+document.addEventListener("dragstart", () => { dragFromPage = true; });
+document.addEventListener("dragend", () => { dragFromPage = false; });
+
+/** true si ce qu'on glisse peut être un lien venant d'ailleurs. */
+function isLinkDrag(e) {
+  const t = e.dataTransfer?.types || [];
+  return !dragFromPage && ["text/uri-list", "text/x-moz-url", "text/plain"].some(x => t.includes(x));
+}
+
+/** Fait d'une section une zone où lâcher un lien. */
+function dropZone(section, si) {
+  section.addEventListener("dragover", e => {
+    if (!isLinkDrag(e)) return;
+    e.preventDefault();               // autorise le lâcher ici
+    e.stopPropagation();              // (voir plus bas : ailleurs, c'est interdit)
+    e.dataTransfer.dropEffect = "copy";
+    section.classList.add("drop");
+  });
+  section.addEventListener("dragleave", e => {
+    if (!section.contains(e.relatedTarget)) section.classList.remove("drop");
+  });
+  section.addEventListener("drop", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    section.classList.remove("drop");
+    if (dragFromPage) return;
+    const dt = e.dataTransfer;
+    const link = U.linkFromDrop({ moz: dt.getData("text/x-moz-url"), uri: dt.getData("text/uri-list"),
+                                  html: dt.getData("text/html"), text: dt.getData("text/plain") });
+    if (link) openSite(si, -1, link);
+  });
+}
+
+// Lien lâché à côté d'une section : sans ça, le navigateur quitterait le Portail
+// pour ouvrir le lien. On l'interdit (curseur « interdit »), rien ne se passe.
+document.addEventListener("dragover", e => {
+  if (!isLinkDrag(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "none";
+});
+document.addEventListener("drop", e => { if (!dragFromPage) e.preventDefault(); });
+
+/* ---------- 11. Onglet Révision ---------------------------------------
+ * Le serveur (hub_server.py) lit data/revision/ : semestres → UE → fiches.
+ * Une fiche est un artefact Claude. Elle est servie par l'AUTRE adresse du
+ * serveur et s'ouvre dans un cadre isolé (#ficheFrame) : son code ne peut
+ * ni lire ni modifier ta liste de sites. Sa progression est gardée sur le
+ * serveur (server/hub-store.js), donc la même sur le PC et l'iPad.
+ *
+ * L'adresse d'une fiche ouverte finit par #fiche/<chemin> : le bouton
+ * retour (ou le geste retour de l'iPad) referme le lecteur, et
+ * « Reprendre » rouvre la dernière fiche.
+ */
+const TAB_KEY = "hub-tab";
+const LAST_KEY = "hub-derniere-fiche";
+let rev = null;                  // l'arbre, vérifié par U.validateRevision
+let openedHere = false;          // lecteur ouvert depuis le Portail (le retour peut faire history.back)
+
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: k => v => { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+let FOOT_REVISION = "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.";
+
+function setView(v) {
+  const before = view;
+  view = v === "revision" && rev ? "revision" : "sites";
+  document.body.dataset.view = view;
+  // Le nouvel onglet arrive du côté où il se trouve (Révision à droite, Sites à gauche).
+  if (before !== view) {
+    const panel = $(view === "revision" ? "#revision" : "#sections");
+    panel.classList.remove("arrive-droite", "arrive-gauche");
+    void panel.offsetWidth;                           // relance l'animation
+    panel.classList.add(view === "revision" ? "arrive-droite" : "arrive-gauche");
+  }
+  $("#tabSites").setAttribute("aria-selected", String(view === "sites"));
+  $("#tabRevision").setAttribute("aria-selected", String(view === "revision"));
+  if (view === "revision") setEditing(false);
+  search.placeholder = view === "revision"
+    ? "Rechercher une fiche ou une UE"
+    : "Rechercher un site";
+  search.setAttribute("aria-label", view === "revision" ? "Rechercher une fiche" : "Rechercher un site");
+  $("#foot").textContent = view === "revision" ? FOOT_REVISION : FOOT_NORMAL;
+  $("#noResult").textContent = view === "revision" ? "Aucune fiche trouvée." : "Aucun site trouvé.";
+  store.set(TAB_KEY)(view);
+  filter();
+}
+$("#tabSites").addEventListener("click", () => setView("sites"));
+$("#tabRevision").addEventListener("click", () => setView("revision"));
+
+/*
+ * Glisser au doigt pour changer d'onglet, comme les pages d'un iPhone :
+ * doigt vers la gauche -> Révision (à droite), vers la droite -> Sites.
+ * Pour ne pas se battre avec le navigateur :
+ *  - au doigt seulement (à la souris / au pavé tactile, le glissé
+ *    horizontal sert déjà à « page précédente ») ;
+ *  - jamais depuis les bords : c'est le geste « retour » de Safari ;
+ *  - un vrai glissé horizontal (70 px, bien plus qu'en vertical), sinon
+ *    c'est un défilement ;
+ *  - pas dans une fiche ouverte, une fenêtre ou un champ.
+ * style.css : touch-action: pan-y laisse le navigateur faire défiler en
+ * vertical et nous laisse le glissé horizontal ; overscroll-behavior-x
+ * empêche Chrome Android de lancer son propre retour arrière.
+ */
+const SWIPE = { edge: 28, min: 70, ratio: 1.8, maxMs: 700 };
+let swipe = null;
+document.addEventListener("pointerdown", e => {
+  swipe = null;
+  if (e.pointerType !== "touch" || !e.isPrimary || !rev || !viewer.hidden) return;
+  if (e.clientX < SWIPE.edge || e.clientX > innerWidth - SWIPE.edge) return;
+  if (document.querySelector("dialog[open], #themeMenu:popover-open") || e.target.closest("input, select, textarea")) return;
+  swipe = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+}, { passive: true });
+document.addEventListener("pointercancel", () => { swipe = null; });
+document.addEventListener("pointerup", e => {
+  if (!swipe || e.pointerType !== "touch") return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, dt = e.timeStamp - swipe.t;
+  swipe = null;
+  if (Math.abs(dx) < SWIPE.min || Math.abs(dx) < SWIPE.ratio * Math.abs(dy) || dt > SWIPE.maxMs) return;
+  const next = dx < 0 ? "revision" : "sites";
+  if (next !== view) { setView(next); window.scrollTo({ top: 0 }); }
+});
+
+/*
+ * Même geste au pavé tactile : glisser à deux doigts vers la gauche ->
+ * Révision, vers la droite -> Sites. C'est aussi le geste « page
+ * précédente / suivante » du navigateur : sur le Hub, on le garde pour
+ * nous (preventDefault ici, overscroll-behavior-x dans style.css).
+ *  - seulement un glissé nettement horizontal : le défilement vertical
+ *    reste normal ;
+ *  - il faut cumuler 120 px, puis 0,9 s de pause absorbe l'élan du pavé
+ *    tactile (sinon un seul geste ferait plusieurs bascules) ;
+ *  - pas dans une fiche ouverte ni une fenêtre ; Ctrl + molette (zoom) ignoré.
+ */
+const WHEEL = { seuil: 120, ratio: 1.5, pause: 900, oubli: 250 };
+let wheelX = 0, wheelLast = 0, wheelLock = 0;
+addEventListener("wheel", e => {
+  if (!rev || !viewer.hidden || e.ctrlKey || document.querySelector("dialog[open]")) return;
+  if (Math.abs(e.deltaX) <= WHEEL.ratio * Math.abs(e.deltaY)) return;   // défilement vertical
+  e.preventDefault();                                                   // pas de « page précédente »
+  if (e.timeStamp < wheelLock) return;                                  // élan du geste précédent
+  if (e.timeStamp - wheelLast > WHEEL.oubli) wheelX = 0;                // nouveau geste
+  wheelLast = e.timeStamp;
+  wheelX += e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;               // lignes -> pixels
+  if (Math.abs(wheelX) < WHEEL.seuil) return;
+  const next = wheelX > 0 ? "revision" : "sites";
+  wheelX = 0;
+  wheelLock = e.timeStamp + WHEEL.pause;
+  if (next !== view) setView(next);
+}, { passive: false });
+
+/** Toutes les fiches, avec leur UE (null pour une fiche de tout le semestre). */
+function allFiches() {
+  return rev.semestres.flatMap(s => [...s.fiches.map(f => ({ f, ue: null })),
+                                     ...s.ues.flatMap(ue => ue.fiches.map(f => ({ f, ue })))]);
+}
+
+/**
+ * Tuile d'une fiche : un lien vers #fiche/<chemin>, ouvert dans le lecteur.
+ * Sous le titre : l'UE (dans « Reprendre ») ou le début du résumé (ailleurs,
+ * l'UE est déjà dans le titre de la section).
+ */
+function ficheCell(f, ue, showUe) {
+  const cell = el("div", "cell");
+  cell.dataset.q = U.ficheText(f, ue);
+  const a = el("a", "tile");
+  a.href = "#fiche/" + f.chemin;
+  a.dataset.focus = "fiche " + f.chemin;
+  if (f.resume) a.title = f.resume;
+  const txt = el("div", "txt");
+  const sub = showUe ? (ue ? `${ue.id} · ${ue.nom}` : "Tout le semestre") : (f.resume || "Fiche de révision");
+  txt.append(el("div", "name", f.titre), el("div", "sub", sub));
+  const ico = el("div", "ico", ue ? ue.id.slice(0, 4) : "★");
+  ico.setAttribute("aria-hidden", "true");
+  a.append(ico, txt);
+  a.addEventListener("click", () => { openedHere = true; });
+  cell.append(a);
+  return cell;
+}
+
+/** Tuile d'un lien (ex. artefact Docs ou Slides, qui s'ouvre sur claude.ai). */
+function lienCell(l, ue) {
+  const cell = el("div", "cell");
+  cell.dataset.q = U.ficheText({ titre: l.titre, resume: U.hostOf(l.url) }, ue);
+  const a = el("a", "tile");
+  a.href = l.url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  const txt = el("div", "txt");
+  txt.append(el("div", "name", l.titre), el("div", "sub", `${U.hostOf(l.url)} ↗`));
+  const ico = el("div", "ico", "↗");
+  ico.setAttribute("aria-hidden", "true");
+  a.append(ico, txt);
+  cell.append(a);
+  return cell;
+}
+
+/** Une section de l'onglet (même allure que les sections de sites). */
+function revSection(title, color, cells) {
+  const section = el("section");
+  section.style.setProperty("--c", `var(--${color})`);
+  const head = el("div", "sechead");
+  head.append(el("span", "dot"), el("h2", null, title));
+  const grid = el("div", "grid");
+  grid.append(...cells);
+  section.append(head, grid);
+  return section;
+}
+
+function renderRevision() {
+  const root = $("#revision");
+  root.textContent = "";
+  // « Reprendre » : la dernière fiche ouverte, en tête.
+  const last = allFiches().find(x => x.f.chemin === store.get(LAST_KEY));
+  if (last) {
+    const s = revSection("Reprendre", "tools", [ficheCell(last.f, last.ue, true)]);
+    s.classList.add("resume");
+    root.append(s);
+  }
+  rev.semestres.forEach(sem => {
+    root.append(el("p", "semtitle", sem.nom));
+    if (sem.fiches.length) root.append(revSection("Tout le semestre", "tools", sem.fiches.map(f => ficheCell(f, null))));
+    sem.ues.forEach((ue, i) => {
+      const cells = [...ue.fiches.map(f => ficheCell(f, ue)), ...ue.liens.map(l => lienCell(l, ue))];
+      if (cells.length) root.append(revSection(`${ue.id} · ${ue.nom}`, U.COLORS[i % U.COLORS.length], cells));
+    });
+  });
+  filterRevision();
+}
+
+/** Recherche dans l'onglet Révision (titre, résumé, UE). */
+function filterRevision() {
+  const q = search.value.trim().toLowerCase();
+  let found = 0;
+  document.querySelectorAll("#revision section").forEach(s => {
+    let shown = 0;
+    s.querySelectorAll(".cell").forEach(c => {
+      const ok = !q || c.dataset.q.includes(q);
+      c.classList.toggle("hidden", !ok);
+      shown += ok;
+    });
+    s.classList.toggle("hidden", !!q && (!shown || s.classList.contains("resume")));
+    found += shown;
+  });
+  $("#noResult").hidden = !q || found > 0;
+}
+
+/* --- Lecteur de fiche --- */
+const viewer = $("#viewer"), frame = $("#ficheFrame");
+
+function openFiche(chemin) {
+  const x = allFiches().find(y => y.f.chemin === chemin);
+  const url = x && U.ficheUrl(rev.base, chemin);
+  if (!url) return closeFiche();
+  setView("revision");
+  if (frame.src !== url) {
+    frame.setAttribute("sandbox", U.sandboxFor(url, location.origin)); // avant src : vaut pour ce chargement
+    frame.src = url;
+  }
+  $("#viewTitle").textContent = x.ue ? `${x.ue.id} · ${x.f.titre}` : x.f.titre;
+  $("#viewTab").href = url;
+  viewer.hidden = false;
+  document.body.classList.add("viewing");
+  store.set(LAST_KEY)(chemin);
+  $("#viewBack").focus();
+}
+
+function closeFiche() {
+  if (viewer.hidden) return;
+  viewer.hidden = true;
+  document.body.classList.remove("viewing");
+  frame.src = "about:blank";     // arrête la fiche (et envoie sa progression)
+  renderRevision();              // « Reprendre » à jour
+  document.querySelector(`#revision [data-focus="fiche ${CSS.escape(store.get(LAST_KEY) || "")}"]`)?.focus();
+}
+
+/** L'adresse décide : #fiche/<chemin> = lecteur ouvert, sinon fermé. */
+function onHash() {
+  const m = location.hash.match(/^#fiche\/(.+)$/);
+  if (m && rev) openFiche(decodeURIComponent(m[1]));
+  else closeFiche();
+}
+window.addEventListener("hashchange", onHash);
+
+function leaveFiche() {
+  if (openedHere) { openedHere = false; history.back(); }      // comme le bouton retour
+  else { history.replaceState(null, "", location.pathname + location.search); onHash(); }
+}
+$("#viewBack").addEventListener("click", leaveFiche);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !viewer.hidden) leaveFiche(); });
+
+/** Charge l'arbre des fiches. Sans serveur ou sans fiche, l'onglet reste caché. */
+async function fetchJson(url) {
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+
+/**
+ * Charge l'arbre des fiches : celui du serveur, sinon (site sans serveur,
+ * comme la vitrine) la démo de hub/demo/. Sans rien, l'onglet reste caché.
+ */
+async function loadRevision() {
+  let d = await fetchJson("/api/revision");
+  let demo = false;
+  if (!d) {
+    d = await fetchJson("demo/revision.json");
+    if (d) { demo = true; d.fiches = new URL("demo/fiches", location.href).href; }
+  }
+  rev = d && U.validateRevision(d);
+  if (demo && rev) FOOT_REVISION = "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.";
+  if (!rev || !rev.base || !allFiches().length && !rev.semestres.some(s => s.ues.some(u => u.liens.length))) {
+    rev = null;
+    return;
+  }
+  document.body.classList.add("has-revision");
+  renderRevision();
+  setView(location.hash.startsWith("#fiche/") ? "revision" : store.get(TAB_KEY));
+  onHash();
+}
+loadRevision();

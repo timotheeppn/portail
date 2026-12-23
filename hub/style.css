@@ -1,0 +1,302 @@
+/* =====================================================================
+ * style.css — APPARENCE DU HUB
+ * ---------------------------------------------------------------------
+ * Style repris de Jarvis : mat, éditorial, un seul accent, aucune lueur.
+ * Voir docs/design.md pour les choix faits et refusés.
+ *
+ * 1. Polices
+ * 2. Thèmes (couleurs)
+ * 3. Mise en page générale
+ * 4. Sites : grille d'icônes (logo, nom dessous)
+ * 5. Mode édition
+ * 6. Fenêtres et menu des thèmes
+ * 7. Onglet Révision et lecteur de fiche
+ * ===================================================================== */
+
+/* ---------- 1. Polices -------------------------------------------------
+ * Geist et Geist Mono (licence OFL, fonts/LICENSE-Geist.txt), les mêmes
+ * que Jarvis. Fichiers dans hub/fonts : aucun appel réseau.
+ */
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2");
+             font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2");
+             font-weight: 100 900; font-display: swap; }
+
+/* ---------- 2. Thèmes --------------------------------------------------
+ * Le thème est choisi par l'attribut data-theme sur <html> (app.js §7) :
+ *   - absent    -> automatique : Lavande le jour, Ambre la nuit (comme l'appareil)
+ *   - "lavande" -> clair, accent bleu-lavande (thème clair de Jarvis)
+ *   - "ambre"   -> sombre, noir obsidienne et ambre (thème sombre de Jarvis)
+ *   - "rose"    -> clair, fond dégradé rose comme les fonds d'écran Apple
+ * Les composants n'utilisent que ces variables. Les couleurs de section
+ * (--work, --stream…) ne servent qu'aux pastilles et aux lettres.
+ * Contrastes vérifiés (AA) : voir docs/design.md.
+ */
+:root {                               /* Lavande (et automatique le jour) */
+  --bg: #f7f7f9; --card: #ffffff; --text: #18181b; --muted: #52525b;
+  --border: rgba(24, 24, 27, .09); --border-hover: rgba(24, 24, 27, .2);
+  --accent: #4f5bc4; --on-accent: #ffffff; --danger: #b42318; --focus: #4f5bc4;
+  --logo-bg: #ffffff; --wallpaper: none; --blur: none;
+  --work: #2f7d5b; --stream: #6b4fd8; --proj: #a8650a; --mail: #d93025;
+  --school: #0b6fa4; --pro: #4b53bc; --tools: #4a4a52; --pink: #c2417f; --teal: #138a8a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {  /* automatique la nuit = Ambre (même bloc que plus bas) */
+  :root:not([data-theme]) {
+    --bg: #0e0e10; --card: #151518; --text: #f4f4f5; --muted: #8b8b94;
+    --border: rgba(255, 255, 255, .07); --border-hover: rgba(255, 255, 255, .15);
+    --accent: #d4a373; --on-accent: #1a130c; --danger: #e07a6d; --focus: #d4a373;
+    --logo-bg: #ececef;
+    --work: #4fbf8c; --stream: #9b85ff; --proj: #f0a845; --mail: #f06b5f;
+    --school: #3fa7dd; --pro: #8a90ee; --tools: #7d7d88; --pink: #e86aa6; --teal: #3cc4c4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="ambre"] {
+  --bg: #0e0e10; --card: #151518; --text: #f4f4f5; --muted: #8b8b94;
+  --border: rgba(255, 255, 255, .07); --border-hover: rgba(255, 255, 255, .15);
+  --accent: #d4a373; --on-accent: #1a130c; --danger: #e07a6d; --focus: #d4a373;
+  --logo-bg: #ececef;   /* pas blanc pur : moins d'éblouissement, logos sombres lisibles */
+  --work: #4fbf8c; --stream: #9b85ff; --proj: #f0a845; --mail: #f06b5f;
+  --school: #3fa7dd; --pro: #8a90ee; --tools: #7d7d88; --pink: #e86aa6; --teal: #3cc4c4;
+  color-scheme: dark;
+}
+/* Rose : un fond d'écran en dégradé doux (rose, pêche, lilas) et des
+   surfaces blanches translucides, légèrement floutées. Texte prune foncé. */
+:root[data-theme="rose"] {
+  --bg: #fbe3ee; --card: rgba(255, 255, 255, .62); --text: #2b1523; --muted: #6a4659;
+  --border: rgba(110, 30, 70, .12); --border-hover: rgba(110, 30, 70, .26);
+  --accent: #b8245f; --on-accent: #ffffff; --danger: #a3142f; --focus: #b8245f;
+  --logo-bg: #ffffff; --blur: blur(14px);
+  --wallpaper:
+    radial-gradient(60vmax 60vmax at 8% 0%, #ffc3dc 0%, transparent 60%),
+    radial-gradient(55vmax 55vmax at 100% 10%, #ffd2bd 0%, transparent 60%),
+    radial-gradient(70vmax 70vmax at 85% 100%, #d7c6ff 0%, transparent 60%),
+    radial-gradient(55vmax 55vmax at 0% 95%, #ffb6d3 0%, transparent 60%),
+    linear-gradient(160deg, #fde7f0, #f6e3f7);
+  color-scheme: light;
+}
+
+/* ---------- 3. Mise en page générale ---------------------------------- */
+* { box-sizing: border-box; }
+/* Le fond (et le dégradé du thème Rose) couvre toute la fenêtre, même une page courte. */
+html { min-height: 100%; background: var(--wallpaper), var(--bg); background-attachment: fixed; }
+body { margin: 0;
+       color: var(--text); font: 15px/1.5 "Geist", system-ui, -apple-system, sans-serif;
+       -webkit-font-smoothing: antialiased; }
+/* Toute la largeur (plafond très large pour les écrans géants) : pas de
+   grande marge vide de chaque côté. */
+main { max-width: 1760px; margin: 0 auto;
+       padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 64px max(24px, env(safe-area-inset-left)); }
+/* Une seule ligne en haut : onglets, recherche, thème, crayon */
+.bar { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.bar #search { flex: 1; min-width: 0; margin: 0; }
+/* Sections = cartes, rangées en lignes nettes : les cartes d'une même
+   rangée ont la même hauteur. Une grosse section (.large, plus de 8 sites)
+   prend deux cartes de large ; « dense » bouche les trous avec les petites. */
+#sections, #revision { display: grid; gap: 16px; align-items: stretch; grid-auto-flow: row dense;
+                       grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+#sections > section, #revision > section {
+  margin: 0; padding: 14px 14px 10px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+@media (min-width: 900px) { #sections > section.large { grid-column: span 2; } }
+#revision > .semtitle { grid-column: 1 / -1; }
+/* Titre lu par les lecteurs d'écran, invisible à l'écran. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Contour visible quand on navigue au clavier (accessibilité). */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Boutons carrés en haut à droite (thème, crayon). */
+.iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border);
+           background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+           display: grid; place-items: center; }
+.iconbtn svg { width: 18px; height: 18px; }
+body.editing #editBtn { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+#search { width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
+          background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+          color: var(--text); font: 16px "Geist", system-ui, sans-serif; margin-bottom: 24px; }
+#search::placeholder { color: var(--muted); }
+#search:focus { border-color: var(--border-hover); outline: none; }
+
+section { transition: background-color .15s, outline-color .15s; outline: 2px dashed transparent; outline-offset: 4px; }
+/* Section survolée par un lien glissé (voir app.js §10). */
+section.drop { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.sechead { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding-bottom: 8px;
+           border-bottom: 1px solid var(--border); }
+h2 { font-size: 17px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.empty { color: var(--muted); font-size: 14px; text-align: center; } /* « Aucun site trouvé » */
+.hidden { display: none !important; }
+
+/* Survol : seulement à la souris (sur iPad, un survol resterait collé). */
+@media (hover: hover) {
+  .iconbtn:hover, .btn:hover { border-color: var(--border-hover); }
+}
+
+/* ---------- 4. Sites : grille d'icônes --------------------------------
+ * Comme un écran d'accueil : le logo en grand, le nom dessous. La
+ * description reste lue par les lecteurs d'écran et la recherche.
+ * Une tuile = <div class="cell"> contenant le lien <a class="tile">
+ * et le bouton de suppression (à côté, pas dedans : un bouton dans un
+ * lien n'est pas du HTML valide).
+ */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.cell { position: relative; min-width: 0; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; width: 100%;
+        padding: 12px 6px 10px; border-radius: 16px; border: 1px solid transparent;
+        color: inherit; text-decoration: none; text-align: center; transition: background-color .15s, border-color .15s; }
+@media (hover: hover) {
+  #sections .tile:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+}
+.ico { width: 56px; height: 56px; border-radius: 15px; display: grid; place-items: center; flex: none;
+       background: var(--c); color: #fff; font-size: 22px; font-weight: 650; overflow: hidden; }
+.ico.img { background: var(--logo-bg); border: 1px solid var(--border); }
+.ico img { width: 36px; height: 36px; }
+.txt { min-width: 0; width: 100%; }
+.name { font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: break-word; hyphens: auto;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#sections .sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Site sans adresse ou « à vérifier » : estompé. */
+.todo .ico { opacity: .45; }
+.todo .name { color: var(--muted); }
+
+/* ---------- 5. Mode édition (classe .editing sur <body>) --------------- */
+.edit-only { display: none; }
+body.editing .edit-only { display: flex; }
+body.editing #sections .tile { border: 1px dashed var(--border-hover); }
+.del { position: absolute; top: 2px; right: 8px; width: 26px; height: 26px; border-radius: 50%;
+       border: none; background: var(--danger); color: #fff; font-size: 16px; line-height: 1;
+       display: none; place-items: center; }
+body.editing .del { display: grid; }
+.add { flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 110px;
+       border: 1px dashed var(--border-hover); color: var(--muted); background: transparent;
+       border-radius: 16px; padding: 12px 6px; font-size: 13px; }
+.secbtn { border: none; background: none; color: var(--muted); padding: 2px 6px; border-radius: 8px; font-size: 14px;
+          min-width: 32px; min-height: 32px; } /* cible assez grande pour le doigt */
+@media (pointer: coarse) { .secbtn { min-width: 44px; min-height: 44px; } }
+.toolbar { gap: 8px; flex-wrap: wrap; margin-bottom: 32px; }
+.btn { padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+       backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); font-weight: 500; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* ---------- 6. Fenêtres (ajout/modif) et menu des thèmes -------------- */
+dialog { border: 1px solid var(--border); border-radius: 16px; background: var(--bg); color: var(--text);
+         padding: 24px; width: min(420px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+dialog h3 { margin: 0 0 16px; font-size: 18px; }
+label, .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.label { margin-bottom: 0; }
+label input, label select { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 10px;
+         border: 1px solid var(--border); background: var(--card); color: var(--text); font: 16px "Geist", system-ui, sans-serif; }
+.error { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; background: var(--c); }
+.swatch[aria-checked="true"] { border-color: var(--text); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+footer { color: var(--muted); font-size: 12px; text-align: center; }
+
+/* Menu des thèmes : s'ouvre sous le bouton (attribut popover, se ferme
+   tout seul avec Échap ou un clic ailleurs). */
+#themeMenu { position: fixed; inset: auto; margin: 0; top: max(72px, calc(env(safe-area-inset-top) + 60px));
+             right: max(24px, calc((100vw - 1760px) / 2 + 24px));
+             width: min(280px, calc(100vw - 32px)); padding: 8px; border-radius: 16px;
+             border: 1px solid var(--border); background: var(--bg); color: var(--text);
+             box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
+.menutitle { margin: 6px 10px 8px; font-size: 13px; color: var(--muted); }
+.themeopt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px;
+            border: none; border-radius: 10px; background: none; text-align: left; }
+.themeopt[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@media (hover: hover) { .themeopt:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.themeopt small { display: block; color: var(--muted); font-size: 12px; }
+.chip { width: 28px; height: 28px; border-radius: 50%; flex: none; border: 1px solid rgba(0, 0, 0, .12); }
+.chip.auto    { background: linear-gradient(135deg, #f7f7f9 50%, #0e0e10 50%); }
+.chip.lavande { background: radial-gradient(circle, #4f5bc4 0 38%, #f7f7f9 40%); }
+.chip.ambre   { background: radial-gradient(circle, #d4a373 0 38%, #0e0e10 40%); }
+.chip.rose    { background: linear-gradient(135deg, #ffc3dc, #ffd2bd 45%, #d7c6ff); }
+
+/* Bouton d'aide « i » discret, en bas à droite, et sa fenêtre. */
+.infobtn { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+           width: 36px; height: 36px; border-radius: 50%; color: var(--muted);
+           font: italic 600 16px/1 Georgia, serif; opacity: .8; }
+.infobtn:focus-visible { opacity: 1; color: var(--text); }
+dialog.info { width: min(520px, calc(100vw - 32px)); }
+.info p { margin: 0 0 12px; font-size: 14px; }
+.info code { user-select: all; word-break: break-all; background: var(--card); padding: 2px 6px; border-radius: 6px;
+             font-family: "Geist Mono", ui-monospace, monospace; }
+.info details { border-top: 1px solid var(--border); padding: 10px 0; }
+.info summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.info ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
+.info li { margin-bottom: 4px; }
+.info .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+
+/* ---------- 7. Onglet Révision (app.js §11) ----------------------------
+ * body[data-view="revision"] : on montre #revision et on cache les sites.
+ * body.has-revision : le serveur a des fiches, les onglets apparaissent.
+ * Onglets en pilule, comme les sélecteurs de Jarvis.
+ */
+.tabs { display: none; flex: none; gap: 4px; padding: 3px; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+body.has-revision .tabs { display: flex; }
+.tab { min-height: 44px; padding: 0 20px; border: none; border-radius: 999px; background: none;
+       color: var(--muted); font-weight: 600; transition: background-color .15s, color .15s; }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+#revision { display: none; }
+body[data-view="revision"] #revision { display: grid; }
+body[data-view="revision"] #sections,
+body[data-view="revision"] #editBtn,
+body[data-view="revision"] .toolbar { display: none !important; }
+.semtitle { font-size: 24px; font-weight: 650; letter-spacing: -.02em; margin: 8px 0 0; }
+/* Fiches : en lignes dans la carte de l'UE (les titres sont longs),
+   code de l'UE dans la pastille. Une fiche seule prend toute la largeur. */
+#revision { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); grid-auto-flow: row; } /* l'ordre compte : Reprendre, puis le semestre */
+#revision .grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px; }
+#revision .tile { flex-direction: row; align-items: center; gap: 14px; padding: 8px; text-align: left; border-radius: 12px; }
+@media (hover: hover) { #revision .tile:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+#revision .ico { width: 44px; height: 44px; border-radius: 12px; font: 600 11px "Geist Mono", ui-monospace, monospace; }
+#revision .name { font-size: 15px; font-weight: 600; }
+#revision .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#revision > .resume { border-color: var(--accent); }
+
+/* Glisser au doigt entre les onglets (app.js §11) : le navigateur garde le
+   défilement vertical et le zoom, la page garde le glissé horizontal. */
+html, body { overscroll-behavior-x: none; }
+main { touch-action: pan-y pinch-zoom; }
+/* Le nouvel onglet arrive de son côté, vite (réponse à un geste). */
+@keyframes arrive-droite { from { transform: translateX(48px); opacity: .3; } }
+@keyframes arrive-gauche { from { transform: translateX(-48px); opacity: .3; } }
+.arrive-droite { animation: arrive-droite .22s cubic-bezier(.2, .8, .2, 1); }
+.arrive-gauche { animation: arrive-gauche .22s cubic-bezier(.2, .8, .2, 1); }
+
+/* Lecteur plein écran : barre en haut, la fiche dessous. */
+#viewer { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); }
+#viewer[hidden] { display: none; }
+body.viewing { overflow: hidden; }   /* la page derrière ne défile pas */
+.viewbar { display: flex; align-items: center; gap: 12px;
+           padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+           border-bottom: 1px solid var(--border); background: var(--bg); }
+.viewbar .btn { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap;
+                color: inherit; text-decoration: none; }
+#viewTitle { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ficheFrame { flex: 1; width: 100%; border: 0; background: #fff; }
+
+/* ---------- Téléphone ----------------------------------------------- */
+@media (max-width: 600px) {
+  #viewTab { display: none; }        /* la place va au titre */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 2px; }
+  .ico { width: 52px; height: 52px; border-radius: 14px; }
+  #sections > section, #revision > section { padding: 12px 8px 8px; border-radius: 18px; }
+  .tile { padding: 10px 2px 8px; }
+  #sections .name { font-size: 12px; }
+  main { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .bar { flex-wrap: wrap; }
+  .tabs { width: 100%; order: 2; }
+  .tab { flex: 1; }
+}
+
+/* Moins d'animations si l'utilisateur l'a demandé dans son système. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

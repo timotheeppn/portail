@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="fr"><head><script>/* vitrine : stockage en mémoire (voir scripts/vitrine-demo.py) */try{localStorage.length}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Révision PPC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fiche technique claire, dense, sans bavardage — un étudiant qui révise
+   IDEA: une fiche de données d'ingénieur ; les domaines des variables sont des rangées de cases
+   PICTURE: le propagateur — des domaines qui se vident pas à pas sous l'effet des contraintes
+   COLOUR/TYPE: bandeau cobalt #1240e0, blanc, noir, zones #eef2ff ; nuit #0a0d18 ; Space Grotesk + Inter
+   LAYOUT: bandeau titre, liens de sections, propagateur en tête, fiches en grille, quiz et flashcards en fin */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#555b6e,#9aa2bb);--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#d4dbf5,#26305a);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);--ok:light-dark(#0c7a43,#4fd08c);--ko:light-dark(#c0262d,#ff7a7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}h2{font-size:28px;font-weight:600;margin-bottom:18px}h3{font-size:19px;font-weight:600;margin-bottom:8px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+header{background:var(--co);color:#fff;padding:28px max(5vw,16px) 22px}header p{margin:8px 0 0;opacity:.85;max-width:60ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;display:flex;gap:4px;padding:8px max(5vw,16px)}.scroll a{flex:none;color:var(--co2);text-decoration:none;font-weight:600;font-size:14px;padding:10px 12px;border-radius:6px}.scroll a:hover{background:var(--zone)}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button.pri{background:var(--co);border-color:var(--co);color:#fff;font-weight:600}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--co2);outline-offset:2px}
+/* propagateur */
+.prop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--zone);border-radius:10px;padding:20px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 96px;gap:10px;align-items:center;margin:10px 0}
+.vn{font:600 18px "Space Grotesk",sans-serif}.dom{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.c{flex:0 0 auto;min-width:26px;height:30px;display:grid;place-items:center;font-size:13px;font-weight:600;border-radius:4px;background:var(--co);color:#fff;transition:background .35s,color .35s,transform .35s}
+.c.off{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line);text-decoration:line-through}
+.c.cut{background:var(--ko);color:#fff;transform:scale(.88)}
+.cells.dense{flex-wrap:nowrap;gap:1px}.cells.dense .c{flex:1 1 0;min-width:0;height:22px;font-size:0;border-radius:2px}
+.scale{position:relative;height:16px;font-size:12px;color:var(--mute)}.scale span{position:absolute;transform:translateX(-50%)}
+.mg{display:inline-grid;grid-template-columns:repeat(3,44px);gap:3px;margin:6px 14px 6px 0}.mg span{height:44px;display:grid;place-items:center;background:var(--co);color:#fff;font:600 20px "Space Grotesk",sans-serif;border-radius:4px}
+.cons{font-family:"Space Grotesk",sans-serif;font-size:15px;margin:0 0 12px;padding:0;list-style:none}.cons li{padding:3px 0}
+.log{counter-reset:s;margin:0;padding:0;list-style:none}.log li{padding:8px 0 8px 34px;position:relative;border-top:1px solid var(--line);color:var(--mute);font-size:15px}
+.log li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:8px;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink);font-size:12px;display:grid;place-items:center}
+.log li.now{color:var(--ink);font-weight:500}.log li.now::before{background:var(--co);color:#fff}.log li.fut{opacity:.35}
+.verdict{margin-top:12px;font-weight:600;min-height:1.5em}
+/* fiches */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:18px 20px}.card p,.card ul{margin:6px 0}.card ul{padding-left:20px}
+.alt{background:var(--zone)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-family:"Space Grotesk",sans-serif;font-weight:600}
+pre{background:var(--zone);border-radius:8px;padding:14px;font-size:13px;line-height:1.45;overflow-x:auto;margin:8px 0}
+code{font-size:.92em;overflow-wrap:anywhere}
+.k{color:var(--co2);font-weight:600}
+.ladder{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ladder div{padding:10px 14px;border-radius:6px;background:var(--co);color:#fff;font-weight:500}
+.ladder div:nth-child(2){margin-left:8%;opacity:.85}.ladder div:nth-child(3){margin-left:16%;opacity:.72}.ladder div:nth-child(4){margin-left:24%;opacity:.6}
+/* traces */
+.traces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.tr{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6;background:var(--zone);border-radius:8px;padding:12px;overflow-x:auto;white-space:pre}
+.tr .f{color:var(--ko)}.tr .v{color:var(--ok);font-weight:700}
+/* quiz */
+.q{max-width:760px}.opts{display:grid;gap:8px;margin:14px 0}.opts button{text-align:left;padding:10px 14px;line-height:1.4}
+.opts button.good{background:var(--ok);border-color:var(--ok);color:#fff}.opts button.bad{background:var(--ko);border-color:var(--ko);color:#fff}
+.expl{background:var(--zone);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 18px}.meter i{display:block;height:100%;background:var(--co)}
+/* flashcards */
+.fc{perspective:1200px;max-width:640px;height:230px;cursor:pointer;margin:12px 0}
+.fci{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}.fc.flip .fci{transform:rotateY(180deg)}
+.fs{position:absolute;inset:0;backface-visibility:hidden;border-radius:12px;padding:22px;display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.fs.a{background:var(--co);color:#fff;font:600 22px/1.25 "Space Grotesk",sans-serif}.fs.b{background:var(--zone);transform:rotateY(180deg);font-size:16px}
+.small{font-size:13px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:0 0 24px;padding:0;list-style:none;counter-reset:st}
+.steps li{background:var(--co);color:#fff;border-radius:10px;padding:16px 18px;counter-increment:st}.steps li b{display:block;font:600 18px "Space Grotesk",sans-serif;margin-bottom:4px}.steps li b::before{content:counter(st) " · "}
+.exo{border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0;background:var(--bg)}
+.exo summary{cursor:pointer;font-weight:600;color:var(--co2);min-height:44px;display:flex;align-items:center}
+.warn{border-left:4px solid var(--ko);padding:8px 12px;background:var(--zone);border-radius:0 6px 6px 0;margin:10px 0}
+.copy{float:right;min-height:32px;font-size:13px;padding:0 10px;margin:4px 0 0 8px}
+.ruler{display:flex;align-items:flex-end;height:46px;position:relative;margin:10px 0 24px;max-width:520px}.ruler i{position:absolute;bottom:0;width:2px;height:28px;background:var(--co)}.ruler span{position:absolute;bottom:-20px;font-size:12px;transform:translateX(-40%)}.ruler::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ink)}
+.bin{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(7,1fr);aspect-ratio:9/7;max-width:340px;border:2px solid var(--ink);gap:0;margin:10px 0}
+.bin div{border:1px solid var(--bg);background:var(--co);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+@media(max-width:820px){.prop{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.row{grid-template-columns:34px minmax(0,1fr)}.dom{grid-column:2;text-align:left}.c{min-width:22px;height:26px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<header><div class="in"><h1>Programmation par contraintes</h1><p>Fiche de révision du cours RO06 — CSP, énumération, consistances, look-back/look-ahead, heuristiques. Manipule le propagateur, relis les fiches, puis teste-toi.</p></div></header>
+<nav><div class="scroll"><a href="#propag">Propagateur</a><a href="#annales">Annales</a><a href="#td">TD 2</a><a href="#bases">Bases & CSP</a><a href="#enum">Énumération</a><a href="#consist">Consistances</a><a href="#algos">AC1 / AC3</a><a href="#hybride">Look back / ahead</a><a href="#heur">Heuristiques</a><a href="#quiz">Quiz</a><a href="#cartes">Flashcards</a></div></nav>
+
+<section class="band" id="propag"><div class="in">
+<div class="ctl"><select id="ex" aria-label="Exemple"></select><button id="prev">← Préc.</button><button id="next" class="pri">Étape suivante →</button><button id="reset">Recommencer</button></div>
+<div class="prop">
+ <div class="panel"><ul class="cons" id="cons"></ul><div id="vars"></div><div class="verdict" id="verdict"></div></div>
+ <div><h3 id="extitle"></h3><ol class="log" id="log"></ol></div>
+</div></div></section>
+
+<section class="band alt" id="annales" style="border-top:1px solid var(--line)"><div class="in"><h2>Annales : à l'examen, on te demande de modéliser et de coder</h2>
+<p style="max-width:70ch">Dans les trois sujets (2010, 2011, 2021), l'exercice PPC vaut environ 6 points sur 20 et suit toujours le même schéma. On ne te demande pas de dérouler AC3 à la main : on te demande d'écrire un <b>CSP</b> propre, puis le <b>programme GNU-Prolog</b>, parfois avec une contrainte de symétrie à justifier.</p>
+<ol class="steps">
+<li><b>Résoudre l'instance à la main</b>Trouver une solution réalisable (et vérifier les contraintes).</li>
+<li><b>Écrire le CSP</b>Variables + signification, domaines, contraintes, objectif (min/max) s'il y en a un.</li>
+<li><b>Coder en GNU-Prolog</b>fd_domain, contraintes #, fd_all_different, fd_labeling, fd_minimize / fd_maximize.</li>
+<li><b>Améliorer</b>Casser les symétries ou ajouter des contraintes redondantes, et <em>justifier</em> qu'on garde au moins une solution optimale.</li>
+</ol>
+<div class="grid">
+<div class="card"><h3>Écrire un CSP : le gabarit</h3><ul><li><b>Variables</b> : nomme-les et dis ce qu'elles représentent (« xᵢ = 1 ssi l'item i est dans A »).</li><li><b>Domaines</b> : bornes les plus serrées possibles (ex. Xᵢ ∈ [0..W−wᵢ]).</li><li><b>Contraintes</b> : une ligne par famille, avec ∀ (« ∀ i&lt;j, … »).</li><li><b>Objectif</b> : variable F = expression, puis min ou max F.</li></ul></div>
+<div class="card"><h3>GNU-Prolog : l'aide-mémoire</h3><table>
+<tr><td><code>fd_domain(L, Min, Max)</code></td><td>domaine d'une variable ou d'une liste</td></tr>
+<tr><td><code>#=  #\=  #&lt;  #=&lt;  #&gt;  #&gt;=</code></td><td>contraintes arithmétiques (bornes)</td></tr>
+<tr><td><code>#=#  #\=#  #&lt;# …</code></td><td>mêmes contraintes, consistance d'arc complète</td></tr>
+<tr><td><code>#\/  #/\  #==&gt;  #&lt;=&gt;  #\</code></td><td>ou, et, implication, équivalence, non</td></tr>
+<tr><td><code>fd_all_different(L)</code></td><td>alldiff</td></tr>
+<tr><td><code>fd_labeling(L)</code> · <code>fd_labelingff(L)</code></td><td>énumération (ff = échec d'abord)</td></tr>
+<tr><td><code>fd_minimize(G, F)</code> · <code>fd_maximize(G, F)</code></td><td>optimiser F en relançant le but G</td></tr></table><p class="small">Attention : <code>=&lt;</code> et non <code>&lt;=</code>. Chaque clause finit par un point.</p></div>
+</div>
+
+<details class="exo"><summary>Tripartition (final A2021) — voir la correction</summary>
+<p>Items i=1..6, α=2, β=3 ; on maximise Σ<sub>A</sub> aᵢ + Σ<sub>B</sub> bᵢ avec Σ<sub>A</sub> αᵢ ≤ α et Σ<sub>B</sub> βᵢ ≤ β.</p>
+<p><b>1. Solution :</b> A={1,3}, B={2,6}, C={4,5}, valeur 9 + 11 = <b>20</b> (α : 1+1=2, β : 1+2=3). C'est l'optimum (vérifié sur les 3⁶ = 729 tripartitions) ; A={1,3}, B={2,5} donne aussi 20.</p>
+<p><b>2. CSP :</b> xᵢ, yᵢ ∈ {0,1} (xᵢ=1 ⇔ i∈A, yᵢ=1 ⇔ i∈B, sinon i∈C) ; Σ xᵢαᵢ ≤ α ; Σ yᵢβᵢ ≤ β ; ∀i, xᵢ + yᵢ ≤ 1 ; F = Σ (xᵢaᵢ + yᵢbᵢ), maximiser F.</p>
+<button class="copy" data-c="c1">Copier</button><pre id="c1">solve(L, F) :-
+    L = [X1,X2,X3,X4,X5,X6,Y1,Y2,Y3,Y4,Y5,Y6],
+    fd_domain(L, 0, 1),
+    X1 + 2*X2 + X3 + 2*X4 + 2*X5 + 2*X6 #=&lt; 2,
+    2*Y1 + Y2 + 3*Y3 + 3*Y4 + 2*Y5 + 2*Y6 #=&lt; 3,
+    X1+Y1 #=&lt; 1, X2+Y2 #=&lt; 1, X3+Y3 #=&lt; 1,
+    X4+Y4 #=&lt; 1, X5+Y5 #=&lt; 1, X6+Y6 #=&lt; 1,
+    F #= 5*X1 + 3*X2 + 4*X3 + 2*X4 + 8*X5 + 7*X6
+       + 5*Y1 + 6*Y2 + 5*Y3 + 6*Y4 + 5*Y5 + 5*Y6,
+    fd_maximize(fd_labeling(L), F).</pre>
+<div class="warn"><b>Le corrigé distribué contient des erreurs</b> : il écrit X2/Y2 à la place de X6/Y6 dans les trois sommes, oublie X6+Y6 =&lt; 1, et utilise <code>fd_minimize</code> alors qu'on maximise (soit <code>fd_maximize</code>, soit minimiser −F). Pour une vraie partition (parties non vides), on peut ajouter Σxᵢ ≥ 1, Σyᵢ ≥ 1, Σ(1−xᵢ−yᵢ) ≥ 1.</div>
+</details>
+
+<details class="exo"><summary>Règles de Golomb (final A2010) — voir la correction</summary>
+<div class="ruler" id="ruler"></div>
+<p><b>1. CSP (N marques) :</b> variables M₁…M<sub>N</sub> (positions des marques) ; domaines Mᵢ ∈ [0..Lmax] ; M₁ = 0 ; Mᵢ &lt; Mᵢ₊₁ (ordre, casse les permutations) ; ∀ i&lt;j, Dᵢⱼ = Mⱼ − Mᵢ et alldiff(tous les Dᵢⱼ) ; minimiser M<sub>N</sub>.</p>
+<button class="copy" data-c="c2">Copier</button><pre id="c2">golomb([M1,M2,M3,M4,M5]) :-
+    M1 = 0,
+    fd_domain([M2,M3,M4,M5], 1, 20),
+    M1 #&lt; M2, M2 #&lt; M3, M3 #&lt; M4, M4 #&lt; M5,
+    D12 #= M2-M1, D13 #= M3-M1, D14 #= M4-M1, D15 #= M5-M1,
+    D23 #= M3-M2, D24 #= M4-M2, D25 #= M5-M2,
+    D34 #= M4-M3, D35 #= M5-M3, D45 #= M5-M4,
+    fd_all_different([D12,D13,D14,D15,D23,D24,D25,D34,D35,D45]),
+    D12 #&lt; D45,                       % question 3 : symétrie
+    fd_minimize(fd_labeling([M2,M3,M4,M5]), M5).</pre>
+<p><b>Résultat :</b> longueur optimale <b>11</b>, par ex. 0, 1, 4, 9, 11.</p>
+<p><b>3. Symétrie :</b> retourner la règle (m ↦ L − m) donne une règle de même longueur, dont le premier écart devient le dernier. Comme tous les écarts sont différents, D₁₂ ≠ D₄₅ : exactement une des deux règles miroir vérifie <b>D₁₂ &lt; D₄₅</b>. On divise l'espace de recherche par deux sans perdre l'optimum (0,1,4,9,11 est gardée, sa miroir 0,2,7,10,11 est coupée).</p>
+</details>
+
+<details class="exo"><summary>Placement de rectangles dans un bin (final A2011) — voir la correction</summary>
+<p>Bin W=9, H=7 ; 8 items (wᵢ, hᵢ), sans rotation.</p>
+<p><b>CSP :</b> (Xᵢ, Yᵢ) = coin bas-gauche de l'item i ; Xᵢ ∈ [0..W−wᵢ], Yᵢ ∈ [0..H−hᵢ] (les domaines garantissent qu'il reste dans le bin) ; ∀ i&lt;j, non-chevauchement : <b>Xᵢ+wᵢ ≤ Xⱼ ∨ Xⱼ+wⱼ ≤ Xᵢ ∨ Yᵢ+hᵢ ≤ Yⱼ ∨ Yⱼ+hⱼ ≤ Yᵢ</b> (i à gauche, à droite, en dessous ou au-dessus de j).</p>
+<button class="copy" data-c="c3">Copier</button><pre id="c3">no(X1,Y1,W1,H1, X2,Y2,W2,H2) :-
+    X1+W1 #=&lt; X2 #\/ X2+W2 #=&lt; X1 #\/
+    Y1+H1 #=&lt; Y2 #\/ Y2+H2 #=&lt; Y1.
+
+solve(L) :-
+    fd_domain(X1,0,5), fd_domain(Y1,0,5),   % w1=4, h1=2
+    fd_domain(X2,0,6), fd_domain(Y2,0,6),   % w2=3, h2=1
+    fd_domain(X3,0,7), fd_domain(Y3,0,4),   % w3=2, h3=3
+    fd_domain(X4,0,4), fd_domain(Y4,0,2),   % w4=5, h4=5
+    fd_domain(X5,0,7), fd_domain(Y5,0,3),   % w5=2, h5=4
+    fd_domain(X6,0,6), fd_domain(Y6,0,6),   % w6=3, h6=1
+    fd_domain(X7,0,6), fd_domain(Y7,0,6),   % w7=3, h7=1
+    fd_domain(X8,0,8), fd_domain(Y8,0,4),   % w8=1, h8=3
+    no(X1,Y1,4,2, X2,Y2,3,1), no(X1,Y1,4,2, X3,Y3,2,3),
+    no(X1,Y1,4,2, X4,Y4,5,5), no(X1,Y1,4,2, X5,Y5,2,4),
+    no(X1,Y1,4,2, X6,Y6,3,1), no(X1,Y1,4,2, X7,Y7,3,1),
+    no(X1,Y1,4,2, X8,Y8,1,3),
+    no(X2,Y2,3,1, X3,Y3,2,3), no(X2,Y2,3,1, X4,Y4,5,5),
+    no(X2,Y2,3,1, X5,Y5,2,4), no(X2,Y2,3,1, X6,Y6,3,1),
+    no(X2,Y2,3,1, X7,Y7,3,1), no(X2,Y2,3,1, X8,Y8,1,3),
+    no(X3,Y3,2,3, X4,Y4,5,5), no(X3,Y3,2,3, X5,Y5,2,4),
+    no(X3,Y3,2,3, X6,Y6,3,1), no(X3,Y3,2,3, X7,Y7,3,1),
+    no(X3,Y3,2,3, X8,Y8,1,3),
+    no(X4,Y4,5,5, X5,Y5,2,4), no(X4,Y4,5,5, X6,Y6,3,1),
+    no(X4,Y4,5,5, X7,Y7,3,1), no(X4,Y4,5,5, X8,Y8,1,3),
+    no(X5,Y5,2,4, X6,Y6,3,1), no(X5,Y5,2,4, X7,Y7,3,1),
+    no(X5,Y5,2,4, X8,Y8,1,3),
+    no(X6,Y6,3,1, X7,Y7,3,1), no(X6,Y6,3,1, X8,Y8,1,3),
+    no(X7,Y7,3,1, X8,Y8,1,3),
+    L = [X4,Y4,X1,Y1,X5,Y5,X3,Y3,X8,Y8,X2,Y2,X6,Y6,X7,Y7],
+    fd_labelingff(L).</pre>
+<p>Une solution valide (vérifiée), différente de celle de l'énoncé :</p><div class="bin" id="bin"></div>
+<p class="small">Bonnes idées à citer : 28 paires = n(n−1)/2 contraintes ; étiqueter d'abord les grands items (ou fd_labelingff) ; contrainte redondante d'aire Σ wᵢhᵢ = 59 ≤ W·H = 63 ; casser la symétrie entre r6 et r7 (identiques 3×1) avec X6 ≤ X7.</p>
+</details>
+<p class="small">Les autres exercices de ces sujets (PL de transport, Little, tournées, graphes) relèvent des autres chapitres de RO06.</p>
+</div></section>
+
+<section class="band" id="td"><div class="in"><h2>TD 2 : maison et carré magique</h2>
+
+<details class="exo" open><summary>Exercice 8 · Construire sa maison (ordonnancement)</summary>
+<p>Dix tâches, des précédences, pas de ressource (tâches en parallèle possibles), début à la date 0 ; minimiser la date de fin.</p>
+<div class="scroll" style="padding:0"><table style="min-width:520px"><tr><th>Tâche</th><th>a</th><th>b</th><th>c</th><th>d</th><th>e</th><th>f</th><th>g</th><th>h</th><th>i</th><th>j</th></tr><tr><td>Durée</td><td>7</td><td>3</td><td>1</td><td>8</td><td>2</td><td>1</td><td>1</td><td>3</td><td>2</td><td>1</td></tr><tr><td>Après</td><td>–</td><td>a</td><td>b</td><td>a</td><td>d, c</td><td>d, c</td><td>d, c</td><td>f</td><td>h</td><td>e, g, i</td></tr></table></div>
+<p><b>CSP.</b> Variables : Sₓ = date de début de x, et End. Domaines : [0..29] (somme des durées). Contraintes : Sa = 0 ; une précédence par arc ; End = Sj + 1. Objectif : minimiser End.</p>
+<p><b>« e nécessite la fin de d »</b> → <b>Sd + 8 ≤ Se</b> (début de d + sa durée), soit <code>D+8 #=&lt; E</code>.</p>
+<p><b>Propagation des bornes</b> (à dérouler pas à pas dans le propagateur, exemple « TD 2 · Maison ») :</p>
+<table><tr><th>Tâche</th><th>Domaine final</th></tr><tr><td>a, d, f, h, i, j</td><td>fixées à 0, 7, 15, 16, 19, 21 → <b>chemin critique</b> a → d → f → h → i → j</td></tr><tr><td>b · c · e · g</td><td>[7..11] · [10..14] · [15..19] · [15..20] (marge)</td></tr><tr><td>End</td><td><b>22</b></td></tr></table>
+<button class="copy" data-c="c4">Copier</button><pre id="c4">maison(L, End) :-
+    L = [A,B,C,D,E,F,G,H,I,J],
+    fd_domain(L, 0, 29), fd_domain(End, 0, 29),
+    A #= 0,
+    A+7 #=&lt; B,  A+7 #=&lt; D,
+    B+3 #=&lt; C,
+    D+8 #=&lt; E,  C+1 #=&lt; E,
+    D+8 #=&lt; F,  C+1 #=&lt; F,
+    D+8 #=&lt; G,  C+1 #=&lt; G,
+    F+1 #=&lt; H,
+    H+3 #=&lt; I,
+    E+2 #=&lt; J,  G+1 #=&lt; J,  I+2 #=&lt; J,
+    End #= J+1,
+    fd_minimize(fd_labeling(L), End).</pre>
+<p>Résultat : a = 0, b = 7, c = 10, d = 7, e = f = g = 15, h = 16, i = 19, j = 21, <b>End = 22</b>.</p>
+<p class="small">Sans ressource, toutes les contraintes sont des précédences X + d ≤ Y : la cohérence de bornes suffit à trouver l'optimum sans retour arrière (c'est le calcul du chemin critique).</p>
+</details>
+
+<details class="exo" open><summary>Exercice 9 · Carré magique 3×3</summary>
+<p>Placer 1…9, chacun une fois, pour que les 3 lignes, 3 colonnes et 2 diagonales aient la même somme F.</p>
+<p><b>CSP.</b></p><ul><li><b>X</b> = {X11, …, X33, F} — Xᵢⱼ = nombre en ligne i, colonne j.</li><li><b>D</b> : D(Xᵢⱼ) = [1..9] ; D(F) = [6..24] (1+2+3 à 7+8+9).</li><li><b>C</b> : alldiff(X11…X33) ; ∀i : Xi1 + Xi2 + Xi3 = F ; ∀j : X1j + X2j + X3j = F ; X11 + X22 + X33 = F ; X13 + X22 + X31 = F.</li><li>Améliorations : redondante F = 15 ; symétries X11 &lt; X13, X11 &lt; X31, X11 &lt; X33, X13 &lt; X31.</li></ul>
+<button class="copy" data-c="c5">Copier</button><pre id="c5">carre([X11,X12,X13,X21,X22,X23,X31,X32,X33]) :-
+    L = [X11,X12,X13,X21,X22,X23,X31,X32,X33],
+    fd_domain(L, 1, 9),
+    fd_domain(F, 6, 24),
+    fd_all_different(L),
+    X11 + X12 + X13 #= F,      % lignes
+    X21 + X22 + X23 #= F,
+    X31 + X32 + X33 #= F,
+    X11 + X21 + X31 #= F,      % colonnes
+    X12 + X22 + X32 #= F,
+    X13 + X23 + X33 #= F,
+    X11 + X22 + X33 #= F,      % diagonales
+    X13 + X22 + X31 #= F,
+    F #= 15,                   % redondante (optionnelle)
+    X11 #&lt; X13, X11 #&lt; X31,    % symétries (optionnelles)
+    X11 #&lt; X33, X13 #&lt; X31,
+    fd_labeling(L).</pre>
+<div><div class="mg"><span>2</span><span>7</span><span>6</span><span>9</span><span>5</span><span>1</span><span>4</span><span>3</span><span>8</span></div><div class="mg" style="opacity:.75"><span>2</span><span>9</span><span>4</span><span>7</span><span>5</span><span>3</span><span>6</span><span>1</span><span>8</span></div></div>
+<p><b>Correction de la prof (à gauche) vs version avec symétries (à droite)</b> : c'est le même carré, transposé. Sans contrainte de symétrie, fd_labeling prend X11 = 2 puis le plus petit X12 possible, 7 → <b>276 / 951 / 438</b> (il existe 8 solutions : rotations et miroirs). Ma contrainte X13 &lt; X31 exclut celle-là (6 &lt; 4 faux) et garde l'unique 294 / 753 / 618 ; X13 &gt; X31 aurait gardé celle de la prof. Ce qui compte : justifier qu'on garde au moins un représentant de chaque classe.</p>
+<p><b>Pourquoi la contrainte redondante F = 15 ?</b> Elle est vraie (les 3 lignes couvrent la grille : 3F = 1+…+9 = 45) mais le solveur ne peut pas la déduire : la propagation est <b>locale</b>, une contrainte à la fois, et chaque ligne seule laisse F ∈ [6..24].</p>
+<table><tr><th>X11 = 1, X12 = 2</th><th>Conséquence sur X13 = F − 3</th></tr><tr><td>F ∈ [6..24]</td><td>X13 ∈ [3..9] : on continue, on échoue plus bas, backtrack</td></tr><tr><td>F = 15</td><td>X13 = 12 hors domaine : <b>échec immédiat</b></td></tr></table>
+<p class="small">C'est le principe de sur-contraindre (slides 93–94) : aucune solution perdue, plus de propagation. À l'examen, justifier les deux : pourquoi elle est vraie, pourquoi elle aide.</p>
+</details>
+</div></section>
+
+<section class="band alt" id="bases"><div class="in"><h2>Bases : CSP, contraintes, solutions</h2><div class="grid">
+<div class="card"><h3>Le CSP (X, D, C)</h3><ul><li><span class="k">X</span> = {X1…Xn} variables (inconnues)</li><li><span class="k">D</span> associe à chaque Xi son domaine D(Xi)</li><li><span class="k">C</span> = {C1…Ck} contraintes : relations restreignant les valeurs prises <em>simultanément</em></li></ul><p>Question : existe-t-il une affectation de toutes les variables satisfaisant toutes les contraintes ? (décision / recherche)</p></div>
+<div class="card"><h3>Affectation & consistance</h3><ul><li><b>Totale</b> : toutes les variables instanciées ; <b>partielle</b> : une partie.</li><li>A <b>viole</b> Ck si toutes les variables de Ck sont instanciées et la relation est fausse.</li><li><b>Consistante</b> = ne viole aucune contrainte.</li><li><b>Solution</b> = affectation totale consistante.</li></ul><p class="small">Ex. C = {a≠b, c≠d, a+c&lt;b}, D={0,1} : {(a,0),(b,0)} inconsistante ; {(a,0),(b,1),(c,0),(d,1)} solution.</p></div>
+<div class="card"><h3>Propriétés d'une contrainte</h3><ul><li><b>Relationnelle</b> : non dirigée (x−2y=z donne z, x ou y).</li><li><b>Déclarative</b> : dit quoi, pas comment.</li><li>Ordre de pose non significatif (sauf efficacité dans certains langages).</li><li><b>Intension</b> (x&lt;y) vs <b>extension</b> (liste des tuples : {(0,1),(0,2),(1,2)}).</li></ul></div>
+<div class="card"><h3>Typologie</h3><ul><li>Arité : <b>unaire</b> (x·x=4), <b>binaire</b> (x≠y), <b>ternaire</b> (x+y&lt;3z−4)…</li><li><b>Globale</b> : sur un ensemble de variables — <code>alldiff</code>, <code>atmost(2,[X1..X5],1)</code>.</li><li><b>Numérique</b> (=, ≠, &lt;, ≤…) linéaire ou non ; sur réels ou entiers.</li><li><b>Booléenne</b> : ⇒, ⇔, ⇎ entre expressions logiques.</li></ul></div>
+<div class="card"><h3>Solveurs</h3><table><tr><th>Complet</th><td>répond toujours oui ou non</td></tr><tr><th>Correct</th><td>ne calcule que des solutions</td></tr><tr><th>Fiable</th><td>calcule toutes les solutions</td></tr></table><p class="small">Sur les réels, incomplétude et incorrection sont fréquentes.</p></div>
+<div class="card"><h3>PPC vs RO</h3><table><tr><th>PPC</th><th>RO</th></tr><tr><td>Très flexible, modélisation facile, réutilisable</td><td>Algos efficaces (polynomiaux) pour beaucoup de problèmes, bornes inf. puissantes</td></tr><tr><td>Peine sur les grands problèmes (techniques standard)</td><td>Modélisation non évidente, peu flexible</td></tr></table><p class="small">Architecture à 2 niveaux : un <b>langage</b> (modélisation) + un <b>solveur</b> (réduction des domaines, résolution). PPC ≠ PL/PLNE.</p></div>
+<div class="card"><h3>Optimisation</h3><p>On ajoute une variable F contrainte à égaler la fonction objectif, puis on résout une suite de problèmes de décision (variantes, ex. F &lt; meilleure valeur trouvée).</p></div>
+<div class="card"><h3>Limites</h3><ul><li>Pas de miracle : un problème NP-dur reste NP-dur.</li><li>Pas une solution immédiate : il reste à développer et tester.</li><li>Pas toujours utile (ex. chemin critique dans un graphe).</li></ul></div>
+</div></div></section>
+
+<section class="band" id="enum"><div class="in"><h2>Énumération : Generate & Test vs Backtracking</h2><div class="grid" style="margin-bottom:18px">
+<div class="card"><h3>Generate & Test</h3><p>Construit des affectations <b>totales</b> puis teste. Espace de recherche |E| = |D(X1)|×…×|D(Xn)| = <b>kⁿ</b> si domaines de taille k → explosion exponentielle (TSP : 20 villes ≈ 77 ans à 1 ns/évaluation).</p></div>
+<div class="card"><h3>Backtracking (retour-arrière)</h3><p>Teste la consistance de chaque affectation <b>partielle</b> ; si inconsistante, inutile de l'étendre → retour à la dernière variable affectée pour essayer une autre valeur.</p></div>
+</div>
+<p>Même CSP : a,b,c,d ∈ {0,1}, C = {a≠b, c≠d, a+c&lt;b}. Les échecs en rouge, la solution en vert.</p>
+<div class="traces"><div><h3>Generate & Test — 6 feuilles testées</h3><div class="tr" id="tgt"></div></div><div><h3>Backtracking — échec dès b</h3><div class="tr" id="tbt"></div></div></div>
+</div></section>
+
+<section class="band alt" id="consist"><div class="in"><h2>Techniques de cohérence (consistance)</h2><div class="grid">
+<div class="card"><h3>Graphe de contraintes</h3><p>Nœuds = variables, arcs = contraintes. Les contraintes ne servent plus seulement de test : on les utilise <b>activement</b> pour retirer des domaines les valeurs inconsistantes (filtrage / propagation).</p></div>
+<div class="card"><h3>NC — consistance de nœud</h3><p>Pour tout Xi et v ∈ D(Xi), {(Xi,v)} satisfait toutes les contraintes <b>unaires</b>. Ex : X1&gt;2, D={1..5} → retirer 1 et 2.</p></div>
+<div class="card"><h3>AC — consistance d'arc</h3><p>L'arc (Xi,Xk) est consistant ssi ∀v ∈ D(Xi), ∃w ∈ D(Xk) tel que {(Xi,v),(Xk,w)} satisfait les contraintes. <b>Orienté</b> : (Xi,Xk) consistant ⇏ (Xk,Xi). CSP arc-consistant ssi toutes ses contraintes le sont.</p><p class="small">Cas n-aire : ∀Xi, ∀v, il existe des valeurs des autres variables (support) vérifiant Cz.</p></div>
+<div class="card"><h3>Arc-cohérence vs cohérence de bornes</h3><table><tr><th></th><th>AC</th><th>Bornes (arc-B)</th></tr><tr><td>On vérifie</td><td><b>chaque</b> valeur de D(X)</td><td>seulement <b>LB(X)</b> et <b>UB(X)</b></td></tr><tr><td>Effet</td><td>peut faire des <b>trous</b></td><td>resserre l'intervalle</td></tr><tr><td>Coût</td><td>élevé (grands domaines)</td><td>faible : min / max</td></tr><tr><td>GNU-Prolog</td><td><code>#=#</code>, <code>#&lt;#</code>…</td><td><code>#=</code>, <code>#&lt;</code>…</td></tr></table>
+<p><b>X = 2·Y</b>, X ∈ [1..10], Y ∈ [1..5] → bornes : X ∈ [2..10] ; AC : X ∈ {2,4,6,8,10}.<br><b>X ≠ Y</b>, Y = 3, X ∈ [1..5] → bornes : rien (3 n'est pas une borne) ; AC : X ∈ {1,2,4,5}.</p><p class="small">AC est plus forte : AC ⇒ bornes, pas l'inverse. Sur A &lt; B (contrainte monotone), les deux donnent pareil.</p></div>
+<div class="card"><h3>Isoler les bornes</h3><p>C'est la mécanique de la cohérence de bornes : pour chaque variable, on <b>l'isole</b> dans la contrainte et on prend les valeurs extrêmes de l'autre côté.</p><p><b>X + Y = 5</b> → X = 5 − Y, donc X ≤ 5 − <b>min</b>(Y) et X ≥ 5 − <b>max</b>(Y).<br><b>Z &gt; 10X − Y</b> → Z &gt; 10·<b>min</b>(X) − <b>max</b>(Y).</p><p class="small">Règle : pour une borne max, max des termes en + et min des termes en − (et inversement). Puis on répète jusqu'à stabilité. Réflexe identique en modélisation : donner d'emblée des domaines serrés (Xᵢ ∈ [0..W−wᵢ]).</p><pre>revise(Xi &lt; Xj):
+ si UB(Xi) ≥ UB(Xj) : UB(Xi) ← UB(Xj)−1
+ si LB(Xi) ≥ LB(Xj) : LB(Xj) ← LB(Xi)+1</pre></div>
+<div class="card"><h3>PC — consistance de chemin</h3><p>Pour tout couple (Xi,Xk) relié par un chemin P, il existe une affectation le long de P satisfaisant toutes les contraintes binaires. Chemins de longueur 2 ; détecte plus que AC mais <b>beaucoup plus coûteux</b>.</p></div>
+<div class="card"><h3>k-consistance</h3><p>Toute affectation consistante de k−1 variables s'étend à une k-ième. <b>Fortement k-consistant</b> = j-consistant ∀ j ≤ k.</p><div class="ladder"><div>NC → fortement 1-consistant</div><div>AC → fortement 2-consistant</div><div>PC → fortement 3-consistant</div><div>fortement n-consistant → solution sans recherche (coût exponentiel)</div></div><p class="small">Plus k est grand, plus on retire de valeurs mais plus c'est cher : en pratique on s'arrête à AC (parfois PC) et on combine avec une recherche. Lien : forward checking ↔ nœud, partial look ahead ↔ arc, full look ahead ↔ chemin.</p></div>
+<div class="card"><h3>Ce que le filtrage garantit</h3><ul><li>Un domaine vide ⇒ <b>pas de solution</b>.</li><li>Tous les domaines singletons ⇒ <b>solution</b>.</li><li>Sinon rien : AC-X et PC-X sont <b>incomplets</b> (il peut rester des valeurs inconsistantes).</li></ul></div>
+<div class="card"><h3>Sur-contraindre</h3><p>Plus le graphe est dense, plus la propagation réduit les domaines. On ajoute donc des contraintes redondantes : cycles par transitivité, contraintes évidentes, même contrainte exprimée de plusieurs façons.</p></div>
+</div></div></section>
+
+<section class="band" id="algos"><div class="in"><h2>Forcer l'arc-consistance : AC1 et AC3</h2><div class="grid">
+<div class="card"><h3>Pourquoi répéter ?</h3><p>Un seul appel à <code>revise</code> par contrainte ne suffit pas : réduire un domaine peut rendre inconsistant un arc déjà vérifié. On répète jusqu'à <b>stabilité</b> (exemple « AC sur A&lt;B&lt;C » dans le propagateur).</p></div>
+<div class="card"><h3>AC1 [Mackworth 77]</h3><pre>faire
+  chgt ← FAUX
+  pour tout Cz ∈ C :
+    chgt ← revise(Cz) ou chgt
+    si un D(Xi) = ∅ : retourner FAUX
+tant que chgt
+retourner VRAI</pre><p class="small">Défaut : toute modification relance le test de <b>tous</b> les arcs.</p></div>
+<div class="card"><h3>AC3</h3><pre>Q ← C
+tant que Q ≠ ∅ :
+  retirer Cz de Q
+  si revise(Cz) :
+    Q ← Q ∪ {Cx : une var. de Cx
+              a changé de domaine} − {Cz}
+  si un D(Xi) = ∅ : retourner FAUX
+retourner VRAI</pre><p class="small">Ne remet en file que les contraintes touchant une variable dont le domaine a changé.</p></div>
+<div class="card"><h3>Sur l'exemple A &lt; B, B &lt; C</h3><p>A ∈ [3..7], B ∈ [1..5], C ∈ [1..5].</p><table><tr><th>AC1</th><th>AC3</th></tr>
+<tr><td>Tour 1 : A&lt;B change, B&lt;C change</td><td>Q = {A&lt;B, B&lt;C} · A&lt;B change → B&lt;C déjà en file</td></tr>
+<tr><td>Tour 2 : A&lt;B change (A = 3), B&lt;C rien</td><td>B&lt;C change B → remet A&lt;B</td></tr>
+<tr><td>Tour 3 : rien ne change → stop</td><td>A&lt;B change A → aucune autre contrainte sur A → Q vide</td></tr>
+<tr><th>6 appels à revise</th><th>3 appels à revise</th></tr></table><p class="small">Même résultat (A = 3, B = 4, C = 5) : AC3 évite seulement le travail inutile.</p></div>
+</div></div></section>
+
+<section class="band alt" id="hybride"><div class="in"><h2>Combiner énumération et propagation</h2>
+<p style="max-width:70ch">Énumération seule : inefficace. Consistance seule : incomplète. On combine les deux.</p><div class="grid">
+<div class="card"><h3>Look back — guérir</h3><ul><li><b>Backtracking</b> : revenir à la dernière variable instanciée.</li><li><b>Backjumping</b> : regarder la contrainte violée et revenir à la variable en conflit la plus proche.</li><li><b>Dynamic backtracking</b> : dé-assigner la variable en conflit.</li></ul><p class="small">Détectent le conflit quand il survient : le résolvent, ne l'empêchent pas.</p></div>
+<div class="card"><h3>Look ahead — prévenir</h3><table><tr><th>Méthode</th><th>Anticipe</th><th>Établit</th></tr><tr><td>Forward checking</td><td>1 étape</td><td>consistance de nœud</td></tr><tr><td>Partial look ahead</td><td>2 étapes, répété</td><td>arc (2-consistance)</td></tr><tr><td>Full look ahead</td><td>3 étapes</td><td>chemin (3-consistance)</td></tr></table><p class="small">Anticiper de k étapes avec k variables restantes revient à résoudre le CSP.</p></div>
+<div class="card"><h3>Forward checking</h3><p>Après Xi = v, pour chaque variable <b>non affectée</b> Xk, on retire de D(Xk) les valeurs incompatibles avec l'affectation en cours. Un domaine vide → échec immédiat (backtrack) sans attendre d'arriver à Xk.</p><p><b>Limite :</b> il ne compare pas deux variables futures entre elles. X ≠ Y, toutes deux non affectées avec D = {rouge} : FC ne voit rien, partial look ahead (AC) détecte l'échec.</p><p class="small">Souvent couplé à « échec d'abord » : les domaines filtrés disent quelle variable est la plus critique. Voir l'exemple coloriage du propagateur.</p></div>
+<div class="card"><h3>Algorithme d'anticipation</h3><pre>anticipation(A):
+  si tout est affecté : retourner VRAI
+  choisir Xi non affectée
+  pour chaque v ∈ D(Xi):
+    filtrer les domaines des variables
+      non affectées / A ∪ {(Xi,v)}
+    si aucun domaine filtré vide :
+      si anticipation(A ∪ {(Xi,v)}) : VRAI
+  retourner FAUX</pre><p>= backtracking + filtrage après chaque affectation. Plus besoin de tester la consistance après coup, et on coupe plus tôt. Le filtrage choisi donne FC, partial ou full look ahead.</p><p class="small">FC est presque toujours plus rapide que le backtracking seul ; partial look ahead explore moins de nœuds mais chacun coûte plus. <b>Le bon choix dépend du problème.</b></p></div>
+</div></div></section>
+
+<section class="band" id="heur"><div class="in"><h2>Heuristiques</h2><div class="grid">
+<div class="card"><h3>Deux ordres à choisir</h3><p>Ordre des <b>variables</b> et ordre des <b>valeurs</b>. Un oracle parfait éviterait tout backtrack, mais le CSP sur domaines finis est NP-complet. Une heuristique = règle non systématique (non fiable) qui oriente la recherche.</p></div>
+<div class="card"><h3>Ordre des variables</h3><ul><li>Idée : instancier d'abord les plus <b>critiques</b> (beaucoup de contraintes, peu de valeurs).</li><li><b>Statique</b> : fixé avant (ex. variables les plus contraintes d'abord).</li><li><b>Dynamique</b> : « <b>échec d'abord</b> » (first-fail) — la variable au plus petit domaine localement consistant, couplée à un filtrage.</li></ul></div>
+<div class="card"><h3>Ordre des valeurs</h3><p>Généralement dépendant de l'application, difficile à généraliser. Les heuristiques gagnent à être spécifiques au problème.</p></div>
+</div></div></section>
+
+<section class="band alt" id="quiz"><div class="in q"><h2>Quiz</h2><div id="qz"></div></div></section>
+
+<section class="band" id="cartes"><div class="in"><h2>Flashcards</h2><p class="small">Touche la carte pour la retourner.</p>
+<div class="fc" id="fc" tabindex="0" role="button" aria-label="Retourner la carte"><div class="fci"><div class="fs a" id="fa"></div><div class="fs b" id="fb"></div></div></div>
+<div class="ctl"><button id="fp">← Préc.</button><span id="fn" class="small"></span><button id="fx" class="pri">Suivante →</button><button id="fm">Mélanger</button></div></div></section>
+
+<script>
+{
+const R=(a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i));
+const EX=[
+ {t:"Propagation sur X, Y, Z (slide 18)",cons:["C1 : X + Y = 5","C2 : Z ≠ X + 6","C3 : Z > 10·X − Y"],
+  vars:{X:R(1,20),Y:R(1,20),Z:R(1,20)},init:{X:R(1,10),Y:R(2,20),Z:R(3,10)},
+  steps:[["C1 : X ≤ 5 − min(Y) = 3",{X:R(1,3)}],["C1 : Y ≤ 5 − min(X) = 4",{Y:R(2,4)}],["C3 : Z > 10·min(X) − max(Y) = 6",{Z:R(7,10)}],["C3 : Y > 10·min(X) − max(Z) = 0 → rien",{}],["C3 : X < (max Z + max Y)/10 = 1,4 → X = 1",{X:["1"]}],["C1 : Y = 5 − 1 = 4",{Y:["4"]}],["C2 : Z ≠ 1 + 6 = 7",{Z:R(8,10)}]],
+  end:"Point fixe : X = 1, Y = 4, Z ∈ {8, 9, 10}. Le filtrage ne fixe pas Z : il faut énumérer (ici toutes les valeurs restantes sont des solutions)."},
+ {t:"AC répétée jusqu'à stabilité (slide 82)",cons:["A < B","B < C"],
+  vars:{A:R(1,7),B:R(1,7),C:R(1,7)},init:{A:R(3,7),B:R(1,5),C:R(1,5)},
+  steps:[["revise(A<B) : UB(A) ← UB(B)−1 = 4 ; LB(B) ← LB(A)+1 = 4",{A:R(3,4),B:R(4,5)}],["revise(B<C) : UB(B) ← 4 ; LB(C) ← 5",{B:["4"],C:["5"]}],["A<B à revoir : D(B) a changé → UB(A) ← 3",{A:["3"]}]],
+  end:"Stabilité : A = 3, B = 4, C = 5. Un seul passage de revise n'aurait pas suffi."},
+ {t:"Coloriage de carte : forward checking (slides 99–109)",cons:["R1 ≠ R2,R3,R4,R5,R6","R2 ≠ R3,R5 · R3 ≠ R4,R5","R4 ≠ R5 · R5 ≠ R6"],
+  vars:{R1:["b","v","r","j"],R2:["b","v","r","j"],R3:["b","v","r","j"],R4:["b","v","r","j"],R5:["b","v","r","j"],R6:["b","v","r","j"]},init:null,
+  steps:[["Décision : R1 = bleu",{R1:["b"]}],["Forward checking : b retiré des variables futures voisines de R1",{R2:["v","r","j"],R3:["v","r","j"],R4:["v","r","j"],R5:["v","r","j"],R6:["v","r","j"]}],["Décision : R2 = vert",{R2:["v"]}],["Forward checking : v retiré de R3 et R5",{R3:["r","j"],R5:["r","j"]}],["Décision : R3 = rouge",{R3:["r"]}],["Forward checking : r retiré de R4 et R5 → R5 = [j], R4 = [v, j]",{R5:["j"],R4:["v","j"]}],["Au-delà du FC : R5 n'a plus que j, l'arc-consistance (partial look ahead) le propage → R4 = [v], R6 = [v, r]",{R4:["v"],R6:["v","r"]}]],
+  end:"Plus aucun conflit possible : il reste à choisir R6 ∈ {v, r}. Le forward checking s'arrête à l'avant-dernière étape (il ne filtre que par rapport aux variables déjà fixées) ; la dernière vient d'un filtrage plus fort."},
+ {t:"TD 2 · Maison : propagation des bornes",dense:1,cons:["Sa = 0 · Sx + durée(x) ≤ Sy pour chaque précédence","End = Sj + 1 · minimiser End","Domaines initiaux [0..29] (somme des durées)"],
+  vars:{Sa:R(0,29),Sb:R(0,29),Sc:R(0,29),Sd:R(0,29),Se:R(0,29),Sf:R(0,29),Sg:R(0,29),Sh:R(0,29),Si:R(0,29),Sj:R(0,29),End:R(0,29)},init:null,
+  steps:[["Sa = 0",{Sa:["0"]}],["Min (on isole le successeur) : Sb, Sd ≥ Sa + 7 = 7",{Sb:R(7,29),Sd:R(7,29)}],["Sc ≥ Sb + 3 = 10",{Sc:R(10,29)}],["Se, Sf, Sg ≥ max(Sd + 8, Sc + 1) = 15",{Se:R(15,29),Sf:R(15,29),Sg:R(15,29)}],["Sh ≥ Sf + 1 = 16 ; Si ≥ Sh + 3 = 19",{Sh:R(16,29),Si:R(19,29)}],["Sj ≥ max(Se + 2, Sg + 1, Si + 2) = 21 ; End ≥ 22",{Sj:R(21,29),End:R(22,29)}],["Max (on isole le prédécesseur) depuis End ≤ 29",{Sj:R(21,28),Si:R(19,26),Sh:R(16,23),Sf:R(15,22),Se:R(15,26),Sg:R(15,27),Sd:R(7,14),Sc:R(10,21),Sb:R(7,18)}],["fd_minimize : une solution avec End = 22 existe, on impose End ≤ 22 → Sj = 21, Si = 19, Sh = 16, Sf = 15",{End:["22"],Sj:["21"],Si:["19"],Sh:["16"],Sf:["15"],Se:R(15,19),Sg:R(15,20)}],["Sd ≤ min(Se, Sf, Sg) − 8 = 7 ; Sc ≤ 14 ; Sb ≤ 11",{Sd:["7"],Sc:R(10,14),Sb:R(7,11)}]],
+  end:"Optimum End = 22. Les tâches fixées (a, d, f, h, i, j) forment le chemin critique ; b, c, e, g gardent une marge. Aucun retour arrière nécessaire."}
+];
+const $=id=>document.getElementById(id);
+const sel=$("ex");sel.innerHTML=EX.map((e,i)=>`<option value="${i}">${e.t}</option>`).join("");
+let cur=0,k=0;
+function state(e,n){const d={};for(const v in e.vars)d[v]=(e.init&&e.init[v])||e.vars[v].slice();for(let i=0;i<n;i++)Object.assign(d,e.steps[i][1]);return d}
+function draw(){const e=EX[cur],d=state(e,k),p=k?state(e,k-1):d,ch=k?e.steps[k-1][1]:{};
+ $("extitle").textContent=e.t;$("cons").innerHTML=e.cons.map(c=>`<li>${c}</li>`).join("");
+ $("vars").innerHTML=(e.dense?`<div class="row"><span></span><div class="scale">${[0,10,20,29].map(v=>`<span style="left:${(v+.5)/30*100}%">${v}</span>`).join("")}</div><span></span></div>`:"")+Object.keys(e.vars).map(v=>{const dom=d[v];const lab=dom.length===1?"= "+dom[0]:e.dense?`[${dom[0]}..${dom[dom.length-1]}]`:dom.length+" valeurs";
+  return `<div class="row"><span class="vn">${v}</span><div class="cells${e.dense?" dense":""}">${e.vars[v].map(x=>{const on=dom.includes(x),was=p[v].includes(x);const cl=on?"":(was&&ch[v]?"c cut":"c off");return `<span class="${on?"c":cl}">${x}</span>`}).join("")}</div><span class="dom">${lab}</span></div>`}).join("");
+ $("log").innerHTML=e.steps.map((s,i)=>`<li class="${i===k-1?"now":i>=k?"fut":""}">${s[0]}</li>`).join("");
+ $("verdict").textContent=k===e.steps.length?e.end:"";
+ $("prev").disabled=k===0;$("next").disabled=k===e.steps.length;
+ if(k&&ch){setTimeout(()=>document.querySelectorAll(".c.cut").forEach(c=>c.className="c off"),700)}}
+sel.onchange=()=>{cur=+sel.value;k=0;draw()};$("next").onclick=()=>{k++;draw()};$("prev").onclick=()=>{k--;draw()};$("reset").onclick=()=>{k=0;draw()};
+draw();
+
+$("ruler").innerHTML=[0,1,4,9,11].map(m=>`<i style="left:${m/11*100}%"></i><span style="left:${m/11*100}%">${m}</span>`).join("");
+const BIN=[["r1",0,5,4,2],["r2",4,5,3,1],["r3",7,0,2,3],["r4",0,0,5,5],["r5",5,0,2,4],["r6",4,6,3,1],["r7",5,4,3,1],["r8",8,3,1,3]];
+$("bin").innerHTML=BIN.map(([n,x,y,w,h],i)=>`<div style="grid-column:${x+1}/span ${w};grid-row:${7-y-h+1}/span ${h};opacity:${1-(i%4)*.15}">${n}</div>`).join("");
+document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>{navigator.clipboard.writeText($(b.dataset.c).textContent).then(()=>{b.textContent="Copié";setTimeout(()=>b.textContent="Copier",1500)},()=>{b.textContent="Sélectionne le code"})});
+const T=(s)=>s.replace(/faux/g,'<span class="f">faux</span>').replace(/vrai/g,'<span class="v">vrai</span>');
+$("tgt").innerHTML=T(`GT({})
+ (a,0)
+  (a,0)(b,0)
+   … (c,0)(d,0)  → faux
+   … (c,0)(d,1)  → faux
+   … (c,1)(d,0)  → faux
+   … (c,1)(d,1)  → faux
+  (a,0)(b,1)
+   … (c,0)(d,0)  → faux
+   … (c,0)(d,1)  → vrai`);
+$("tbt").innerHTML=T(`BT({})
+ (a,0)
+  (a,0)(b,0)     → faux  (a≠b violée)
+  (a,0)(b,1)
+   (c,0)
+    … (d,0)      → faux  (c≠d)
+    … (d,1)      → vrai`);
+
+const Q=[
+ ["Un CSP est défini par le triplet…",["(X, D, C) : variables, domaines, contraintes","(V, E, W) : sommets, arcs, poids","(X, F, C) : variables, objectif, contraintes"],0,"X variables, D fonction domaine, C contraintes."],
+ ["Un solveur « correct »…",["répond toujours oui ou non","ne calcule que des solutions","calcule toutes les solutions"],1,"Complet = répond toujours ; correct = que des solutions ; fiable = toutes les solutions."],
+ ["n variables, domaines de taille k : taille de l'espace de recherche ?",["n·k","nᵏ","kⁿ"],2,"|E| = ∏|D(Xi)| = kⁿ : croissance exponentielle en n."],
+ ["Avec C = {a≠b, c≠d, a+c<b}, l'affectation {(a,0),(b,0)} est…",["consistante, car c et d ne sont pas instanciées","inconsistante : elle viole a≠b","une solution partielle"],1,"Toutes les variables de a≠b sont instanciées et la relation est fausse."],
+ ["Une solution est…",["une affectation partielle consistante","une affectation totale consistante","toute affectation totale"],1,"Instanciation de toutes les variables ne violant aucune contrainte."],
+ ["alldiff([X1..X5]) est une contrainte…",["binaire","globale","unaire"],1,"Elle met en relation un ensemble de variables."],
+ ["Définir x<y par {(0,1),(0,2),(1,2)}, c'est la définir…",["en intension","en extension","en compréhension"],1,"Extension = énumération des tuples ; intension = propriété mathématique."],
+ ["A ∈ [3..7], B ∈ [1..5], A<B. Après arc-consistance :",["A ∈ [3..4], B ∈ [4..5]","A ∈ [3..5], B ∈ [3..5]","A = 3, B = 4"],0,"A ≤ max(B)−1 = 4 et B ≥ min(A)+1 = 4."],
+ ["La consistance d'arc (Xi,Xk) implique celle de (Xk,Xi) ?",["Oui, toujours","Non, la notion est orientée","Seulement pour ≠"],1,"Il faut vérifier les deux sens."],
+ ["AC permet d'obtenir un graphe…",["fortement 1-consistant","fortement 2-consistant","fortement 3-consistant"],1,"NC → 1, AC → 2, PC → 3."],
+ ["Après filtrage AC, aucun domaine n'est vide et certains ont plusieurs valeurs. On peut conclure…",["qu'il existe une solution","qu'il n'y a pas de solution","rien : il faut encore chercher"],2,"AC est incomplet ; seuls ∅ (pas de solution) et tous singletons (solution) concluent."],
+ ["Quel est l'apport de AC3 par rapport à AC1 ?",["Il vérifie aussi la consistance de chemin","Il ne remet en file que les contraintes touchées par une modification","Il ne fait qu'un seul passage"],1,"AC1 reteste tous les arcs à chaque changement."],
+ ["Le backjumping, en cas d'échec…",["revient à la dernière variable instanciée","revient à la variable en conflit la plus proche","dé-assigne toutes les variables"],1,"Il analyse la contrainte violée pour identifier la variable en conflit."],
+ ["Les techniques look back…",["empêchent les conflits","résolvent les conflits après qu'ils surviennent","n'utilisent pas les contraintes"],1,"Look ahead prévient, look back guérit."],
+ ["Partial look ahead établit…",["la consistance de nœud","la consistance d'arc","la consistance de chemin"],1,"FC → nœud, partial → arc, full → chemin."],
+ ["L'heuristique « échec d'abord » choisit…",["la variable au plus grand domaine","la variable au plus petit domaine localement consistant","la première variable dans l'ordre fixé"],1,"Heuristique dynamique, couplée à un filtrage à chaque étape."],
+ ["Pourquoi sur-contraindre un problème ?",["Pour réduire le nombre de solutions","Pour augmenter la propagation et réduire les domaines","Pour rendre le problème linéaire"],1,"Graphe plus dense = propagation plus efficace (contraintes redondantes)."],
+ ["En GNU-Prolog, pour maximiser F on écrit…",["fd_minimize(fd_labeling(L), F)","fd_maximize(fd_labeling(L), F)","fd_labeling(L), F #= max"],1,"fd_maximize relance la recherche en imposant F plus grand à chaque solution trouvée."],
+ ["Deux rectangles i et j ne se chevauchent pas ssi…",["Xi ≠ Xj et Yi ≠ Yj","Xi+wi ≤ Xj ∨ Xj+wj ≤ Xi ∨ Yi+hi ≤ Yj ∨ Yj+hj ≤ Yi","Xi+wi ≤ Xj ∧ Yi+hi ≤ Yj"],1,"Disjonction des 4 positions relatives : gauche, droite, dessous, dessus (#\\/ en GNU-Prolog)."],
+ ["Golomb : pourquoi D12 < D(N-1,N) casse la symétrie sans perdre l'optimum ?",["Car les écarts sont tous distincts : une règle ou sa miroir vérifie strictement la contrainte","Car la règle est toujours symétrique","Car M1 = 0"],0,"Le miroir échange premier et dernier écart ; ils sont différents (alldiff), donc exactement une des deux est gardée."],
+ ["X = 2·Y, X ∈ [1..10], Y ∈ [1..5]. Que donne la cohérence de bornes sur X ?",["X ∈ {2, 4, 6, 8, 10}","X ∈ [2..10]","X ∈ [1..10], rien ne change"],1,"Seules les bornes sont testées : 1 n'a pas de support, 10 en a un. Les trous (valeurs impaires) ne sont retirés que par l'arc-cohérence."],
+ ["X ≠ Y avec Y = 3 et X ∈ [1..5] : que retire la cohérence de bornes ?",["3","rien","1 et 5"],1,"3 est au milieu du domaine de X : seule l'AC le retire."],
+ ["En GNU-Prolog, quelle contrainte applique l'arc-consistance complète ?",["X #= Y","X #=# Y","X = Y"],1,"#= raisonne sur les bornes ; #=# fait l'AC complète."],
+ ["Sur A<B, B<C (A∈[3..7], B,C∈[1..5]), combien d'appels à revise pour AC1 et AC3 ?",["3 et 3","6 et 3","6 et 6"],1,"AC1 refait tous les arcs à chaque tour (3 tours) ; AC3 ne remet en file que les contraintes touchées."],
+ ["Le forward checking filtre…",["les variables futures par rapport aux variables déjà affectées","toutes les paires de variables futures","uniquement la variable qu'on vient d'affecter"],0,"Les paires de variables futures, c'est le partial look ahead (AC)."],
+ ["Maison : comment écrire « e nécessite la fin de d » (durée de d = 8) ?",["Se ≥ Sd","Sd + 8 ≤ Se","Se + 2 ≤ Sd"],1,"e commence après le début de d plus sa durée : D+8 #=< E."],
+ ["Carré magique : pourquoi ajouter F = 15 ?",["Sinon le programme est faux","Le solveur ne peut pas le déduire seul et ça coupe des branches plus tôt","Pour casser les symétries"],1,"C'est une contrainte redondante : vraie (3F = 45) mais invisible pour une propagation locale."],
+ ["Sans contrainte de symétrie, combien de carrés magiques 3×3 avec 1..9 ?",["1","4","8"],2,"Un seul carré à rotations (4) et miroir (×2) près."],
+ ["Comment la PPC traite-t-elle l'optimisation ?",["Par le simplexe","Variable F = objectif, puis suite de problèmes de décision","Elle ne peut pas"],1,"On contraint F et on résout des variantes du problème de décision."]
+];
+let qi=0,sc=0,ans=false;const qz=$("qz");
+function qdraw(){if(qi>=Q.length){qz.innerHTML=`<h3>Score : ${sc} / ${Q.length}</h3><div class="meter"><i style="width:${sc/Q.length*100}%"></i></div><p>${sc>=.8*Q.length?"Excellent, tu maîtrises le cours.":sc>=.55*Q.length?"Bien — repasse sur les fiches où tu as hésité.":"Relis les sections Consistances et Look ahead, puis recommence."}</p><button class="pri" id="qr">Recommencer</button>`;$("qr").onclick=()=>{qi=0;sc=0;qdraw()};return}
+ const q=Q[qi];ans=false;
+ qz.innerHTML=`<p class="small">Question ${qi+1} / ${Q.length} · score ${sc}</p><div class="meter"><i style="width:${qi/Q.length*100}%"></i></div><h3>${q[0]}</h3><div class="opts">${q[1].map((o,i)=>`<button data-i="${i}">${o}</button>`).join("")}</div><div id="qe"></div>`;
+ qz.querySelectorAll(".opts button").forEach(b=>b.onclick=()=>{if(ans)return;ans=true;const i=+b.dataset.i,ok=i===q[2];if(ok)sc++;
+  qz.querySelectorAll(".opts button").forEach((x,j)=>{if(j===q[2])x.classList.add("good");else if(j===i)x.classList.add("bad")});
+  $("qe").innerHTML=`<div class="expl"><b>${ok?"Exact.":"Pas tout à fait."}</b> ${q[3]}</div><button class="pri" id="qn">${qi+1<Q.length?"Question suivante →":"Voir le score"}</button>`;$("qn").onclick=()=>{qi++;qdraw()};$("qn").focus()})}
+qdraw();
+
+let F=[
+ ["CSP","Triplet (X, D, C) : variables, domaines, contraintes. Résoudre = trouver une valeur par variable respectant toutes les contraintes."],
+ ["Solveur complet / correct / fiable","Complet : répond toujours oui/non. Correct : ne calcule que des solutions. Fiable : calcule toutes les solutions."],
+ ["Contrainte relationnelle et déclarative","Non dirigée (sert dans tous les sens) ; dit quelle relation tenir, sans procédure pour l'assurer."],
+ ["Intension vs extension","Intension : propriété (x<y). Extension : liste des tuples autorisés."],
+ ["Violation d'une contrainte","A viole Ck si toutes les variables de Ck sont instanciées dans A et la relation est fausse."],
+ ["Taille de l'espace de recherche","|E| = ∏ |D(Xi)| = kⁿ si tous les domaines ont k valeurs."],
+ ["Consistance de nœud (NC)","Toute valeur de D(Xi) satisfait les contraintes unaires sur Xi."],
+ ["Consistance d'arc (AC)","∀v ∈ D(Xi), ∃w ∈ D(Xk) tel que (v,w) satisfait les contraintes. Orientée."],
+ ["Arc-B-consistance","On ne cherche un support que pour les bornes LB et UB des domaines-intervalles."],
+ ["Consistance de chemin (PC)","Pour tout couple relié par un chemin, il existe une affectation le long du chemin satisfaisant les contraintes binaires. Plus fort et bien plus coûteux que AC."],
+ ["Hiérarchie k-consistance","NC → fortement 1 ; AC → fortement 2 ; PC → fortement 3 ; fortement n → solution sans recherche."],
+ ["AC1 vs AC3","AC1 répète revise sur toutes les contraintes jusqu'à stabilité ; AC3 ne remet en file que les contraintes dont une variable a changé."],
+ ["Backtracking / Backjumping / Dynamic BT","Retour à la dernière variable ; à la variable en conflit la plus proche ; dé-assigner la variable en conflit."],
+ ["Forward checking","Après chaque affectation, retire des variables non affectées les valeurs inconsistantes avec A (anticipe 1 étape). Domaine vide → backtrack."],
+ ["Partial / Full look ahead","Anticipe 2 étapes (arc-consistance) / 3 étapes (chemin-consistance)."],
+ ["Échec d'abord (first-fail)","Heuristique dynamique : instancier la variable dont le domaine consistant est le plus petit."],
+ ["Ce que prouve le filtrage","Domaine vide ⇒ pas de solution ; tous singletons ⇒ solution ; sinon rien (incomplet)."],
+ ["Écrire un CSP à l'examen","Variables (+ sens), domaines serrés, contraintes par familles avec ∀, objectif F à minimiser/maximiser."],
+ ["Modéliser une tripartition","xᵢ, yᵢ ∈ {0,1} (i∈A, i∈B), xᵢ + yᵢ ≤ 1 ; i∈C sinon."],
+ ["Non-chevauchement de rectangles","Xi+wi ≤ Xj ∨ Xj+wj ≤ Xi ∨ Yi+hi ≤ Yj ∨ Yj+hj ≤ Yi, pour tout i<j."],
+ ["Casser une symétrie","Ajouter une contrainte qui élimine des solutions équivalentes en gardant au moins un représentant de chaque classe — et le justifier."],
+ ["fd_labelingff","Labeling avec l'heuristique échec d'abord (plus petit domaine en premier)."],
+ ["Isoler les bornes","Isoler chaque variable dans la contrainte et prendre les extrêmes de l'autre côté : X + Y = 5 ⇒ X ≤ 5 − min(Y), X ≥ 5 − max(Y)."],
+ ["AC vs cohérence de bornes","AC teste chaque valeur (trous possibles, coûteux) ; bornes : seulement LB et UB (intervalle, rapide). #=# vs #=."],
+ ["Algorithme d'anticipation","Backtracking + filtrage des variables non affectées après chaque affectation ; un domaine vide coupe la branche. FC, partial ou full look ahead selon le filtrage."],
+ ["Limite du forward checking","Il ne compare pas deux variables futures entre elles (X ≠ Y, toutes deux = {rouge} : non détecté)."],
+ ["Contrainte de précédence","x avant y : Sx + durée(x) ≤ Sy. Chemin critique = tâches fixées par la propagation des bornes."],
+ ["Contrainte redondante","Impliquée par les autres (aucune solution perdue) mais non déductible par la propagation locale : elle élague plus tôt. Ex. F = 15 au carré magique."],
+ ["Limites de la PPC","NP-dur reste NP-dur ; pas une solution clé en main ; pas toujours utile (ex. chemin critique)."]
+];
+let fi=0;const fc=$("fc");
+function fdraw(){fc.classList.remove("flip");$("fa").textContent=F[fi][0];$("fb").textContent=F[fi][1];$("fn").textContent=(fi+1)+" / "+F.length}
+fc.onclick=()=>fc.classList.toggle("flip");fc.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();fc.classList.toggle("flip")}};
+$("fp").onclick=()=>{fi=(fi-1+F.length)%F.length;fdraw()};$("fx").onclick=()=>{fi=(fi+1)%F.length;fdraw()};
+$("fm").onclick=()=>{for(let i=F.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[F[i],F[j]]=[F[j],F[i]]}fi=0;fdraw()};
+fdraw();
+}
+</script></body></html>

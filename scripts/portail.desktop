@@ -1,0 +1,33 @@
+# MODÈLE : installé par scripts/installer.sh dans
+# ~/.local/share/applications/hub.desktop (@HUB_DIR@ et @WMCLASS@ remplis).
+[Desktop Entry]
+Type=Application
+Name=Portail
+GenericName=Page d'accueil
+Comment=Mes sites : travail, école, pro, outils, loisirs, projets
+Exec=@HUB_DIR@/scripts/hub-launch.sh
+Icon=@HUB_DIR@/hub/icon.svg
+# Nom technique que Brave donne à la fenêtre en mode « app » (visible en
+# survolant l'icône dans le dock). Il permet au dock de ranger la fenêtre
+# sous cette icône. Rempli par scripts/installer.sh selon l'adresse.
+StartupWMClass=@WMCLASS@
+Categories=Utility;
+Keywords=hub;portail;accueil;
+Terminal=false
+Actions=open-brave;open-firefox;default-brave;default-firefox;
+
+[Desktop Action open-brave]
+Name=Ouvrir avec Brave
+Exec=@HUB_DIR@/scripts/hub-launch.sh brave
+
+[Desktop Action open-firefox]
+Name=Ouvrir avec Firefox
+Exec=@HUB_DIR@/scripts/hub-launch.sh firefox
+
+[Desktop Action default-brave]
+Name=Toujours ouvrir avec Brave
+Exec=@HUB_DIR@/scripts/hub-launch.sh set brave
+
+[Desktop Action default-firefox]
+Name=Toujours ouvrir avec Firefox
+Exec=@HUB_DIR@/scripts/hub-launch.sh set firefox

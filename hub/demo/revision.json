@@ -1,0 +1,71 @@
+{
+ "semestres": [
+  {
+   "id": "GI03",
+   "nom": "GI03 (automne 2026)",
+   "fiches": [],
+   "ues": [
+    {
+     "id": "AI03",
+     "nom": "Tests et vérification logicielle",
+     "fiches": [
+      {
+       "chemin": "GI03/AI03/test-logiciel",
+       "titre": "Révisions AI03 — Test logiciel",
+       "resume": "Page de révision pour un cours universitaire de test et vérification du logiciel : fiches par chapitre, schémas Mermaid, formules de métriques, exercices corrigés type annales et un quiz interactif noté. Couvre faute/erreur/défaillance, V&V, analyse statique, graphe de contrôle, complexité cyclomatique, Halstead, tests boîte blanche et boîte noire, classes d'équivalence, JUnit, JMeter et Stryker. Mise en page de poster de labo, bandeau bleu nuit et accents magenta."
+      }
+     ],
+     "liens": []
+    },
+    {
+     "id": "AI05",
+     "nom": "Architecture des réseaux",
+     "fiches": [
+      {
+       "chemin": "GI03/AI05/pile-reseau",
+       "titre": "Pile réseau AI05",
+       "resume": ""
+      }
+     ],
+     "liens": []
+    },
+    {
+     "id": "AI09",
+     "nom": "Simulation et optimisation",
+     "fiches": [
+      {
+       "chemin": "GI03/AI09/ppc",
+       "titre": "Révision PPC",
+       "resume": ""
+      }
+     ],
+     "liens": []
+    },
+    {
+     "id": "AI38",
+     "nom": "Réalité virtuelle (RV01)",
+     "fiches": [
+      {
+       "chemin": "GI03/AI38/revision-final",
+       "titre": "AI38 révision du final",
+       "resume": ""
+      }
+     ],
+     "liens": []
+    },
+    {
+     "id": "SH30",
+     "nom": "Organisation économique et financière",
+     "fiches": [
+      {
+       "chemin": "GI03/SH30/revision-final",
+       "titre": "Révision final SH30",
+       "resume": "Page de révision pour le final de l'UV SH30 (analyse financière). On y trouve le barème d'une annale, les notions du cours, une carte des liens entre notions, un schéma de bilan à manipuler, des calculs à faire avec correction, un quiz et le contenu d'une fiche A4. Style journal économique, fond rose pâle, sarcelle et bordeaux. Aussi appelée fiche de révision ou entraînement CAF, FRNG, BFR."
+      }
+     ],
+     "liens": []
+    }
+   ]
+  }
+ ]
+}

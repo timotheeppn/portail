@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><script>/* vitrine : stockage en mémoire (voir scripts/vitrine-demo.py) */try{localStorage.length}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI38 révision du final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carnet de révision sérieux et dense, ton de prof qui donne les attendus
+   IDEA: un cahier de colles : analyse du sujet, fiches de cours, puis l'oral blanc question par question
+   PICTURE: la carte des thèmes (barres) qui montre où tombent les points, puis l'outil de quiz lui-même
+   COLOUR and TYPE: rose pâle #ffe3dc, encre #1a1817, teal #0d7680, bordeaux #990f3d ; Libre Franklin 800 + 400
+   LAYOUT: bandeau titre + carte des thèmes, onglets collants, sections à une colonne de lecture, cartes de quiz larges */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f2,#2a201b);--ink:light-dark(#1a1817,#f3e9e4);--mut:light-dark(#5f5553,#b9aaa3);
+--line:light-dark(#efc6bb,#46362e);--teal:light-dark(#0d7680,#4fb3bb);--cla:light-dark(#990f3d,#e0668f);--ok:light-dark(#0d7680,#4fb3bb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 14px;text-wrap:balance}
+h3{font-weight:800;font-size:20px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:17px;color:var(--mut)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:start}
+.facts{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}
+.facts b{display:block;font-size:34px;font-weight:800;line-height:1;color:var(--cla)}
+.facts span{font-size:13px;color:var(--mut)}
+.map{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.map h3{margin:0 0 4px}
+.row{display:grid;grid-template-columns:11.5em minmax(0,1fr) 2.2em;gap:10px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer;border-radius:4px}
+.row:hover .lab{text-decoration:underline}
+.bar{height:16px;display:flex;border-radius:3px;overflow:hidden;background:light-dark(#f6d6cd,#3a2c25)}
+.bar i{display:block;height:100%}
+.b17{background:var(--teal)}.b25{background:var(--cla)}
+.row .n{text-align:right;font-weight:800;white-space:nowrap}
+.leg{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav button{flex:none;font:600 15px "Libre Franklin",sans-serif;color:var(--mut);background:none;border:0;border-bottom:3px solid transparent;padding:14px 14px 11px;min-height:48px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--cla)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,.row:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+section[hidden]{display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.box h3{margin-top:0}
+ul{margin:6px 0 12px;padding-left:1.2em}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+th{font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font:600 13px "Libre Franklin",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 10px;cursor:pointer;min-height:30px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.y17{color:var(--teal)}.y25{color:var(--cla)}
+.fiche{margin-bottom:26px;scroll-margin-top:70px}
+.fiche>h3{font-size:24px;margin:0 0 4px}
+.fiche .src{font-size:13px;color:var(--mut);margin-bottom:10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 28px}
+.note{font-size:13px;color:var(--mut)}
+.hs{display:inline-block;font-size:12px;font-weight:600;color:var(--cla);border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+select{font:16px "Libre Franklin",sans-serif;padding:9px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.prog{display:flex;gap:14px;font-size:14px;color:var(--mut);margin-left:auto}
+.prog b{color:var(--ink)}
+.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.q.ok{border-left:6px solid var(--ok)}.q.ko{border-left:6px solid var(--cla)}
+.qh{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:13px;color:var(--mut);margin-bottom:6px}
+.qh b{font-size:15px}
+.qt{font-weight:600;font-size:18px;line-height:1.4;margin:0 0 12px;max-width:80ch}
+textarea{width:100%;min-height:90px;font:16px/1.5 "Libre Franklin",sans-serif;padding:10px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bt{font:600 15px "Libre Franklin",sans-serif;border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg)}
+.bt.alt{background:transparent;color:var(--ink)}
+.bt.g{border-color:var(--ok);background:var(--ok);color:#fff}.bt.r{border-color:var(--cla);background:var(--cla);color:#fff}
+.cor{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.cor .att{background:light-dark(#fde9e3,#33261f);border-radius:6px;padding:10px 14px;margin-bottom:10px}
+.cor h4{margin:10px 0 2px;font-size:15px;font-weight:800}
+.kw{display:flex;flex-wrap:wrap;gap:6px}.kw span{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 7px}
+.opts{display:grid;gap:8px;margin-top:6px}
+.opt{font:16px/1.4 "Libre Franklin",sans-serif;text-align:left;padding:11px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.opt.good{border-color:var(--ok);background:light-dark(#d9eeef,#163a3d)}
+.opt.bad{border-color:var(--cla);background:light-dark(#f7d6dc,#45202b)}
+.opt[disabled]{cursor:default}
+.ex{margin-top:8px;font-size:15px}
+.score{font-size:clamp(32px,6vw,48px);font-weight:800;color:var(--cla);line-height:1}
+.link{color:var(--teal);font-weight:600;cursor:pointer;background:none;border:0;padding:0;font:inherit;text-decoration:underline}
+@media(max-width:820px){.top{grid-template-columns:1fr}}
+@media(max-width:600px){.row{grid-template-columns:8.5em minmax(0,1fr) 2em;font-size:13px}.prog{margin-left:0;width:100%}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .6s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>AI38 / RV01 : plus de la moitié des questions portent sur 4 chapitres</h1>
+    <p class="lead">Révision du final à partir des annales A2017 et A2025 et des cours 1 à 10. Analyse des sujets, fiches de cours ciblées, puis entraînement sur les 30 questions déjà posées.</p>
+    <div class="facts">
+      <div><b>30</b><span>questions d'annales</span></div>
+      <div><b>2 h</b><span>sans document</span></div>
+      <div><b>2 pts</b><span>par question</span></div>
+      <div><b>Q16</b><span>projet obligatoire en 2025</span></div>
+    </div>
+  </div>
+  <div class="map">
+    <h3>Questions posées par chapitre</h3>
+    <p class="note" style="margin:0 0 8px">Clique sur un chapitre pour ouvrir sa fiche.</p>
+    <div id="map"></div>
+    <div class="leg"><span><i class="b17"></i>2017</span><span><i class="b25"></i>2025</span></div>
+  </div>
+</div></header>
+
+<nav><div class="wrap" role="tablist">
+  <button role="tab" data-t="analyse" aria-selected="true">Analyse des sujets</button>
+  <button role="tab" data-t="cours" aria-selected="false">Fiches de cours</button>
+  <button role="tab" data-t="quiz" aria-selected="false">Quiz annales (30)</button>
+  <button role="tab" data-t="qcm" aria-selected="false">QCM flash</button>
+</div></nav>
+
+<main>
+<section id="analyse" class="band"><div class="wrap">
+  <h2>Ce que le correcteur attend</h2>
+  <p>Les deux sujets ont la même consigne : répondre <b>avec le vocabulaire scientifique et technique du cours</b>, sans document. Chaque question vaut 2 points et se découpe presque toujours en 2 ou 3 sous-questions : une définition, un mécanisme, puis un exemple ou une limite. En 2025 il fallait traiter 10 questions sur 20, plus la question 16 sur le projet, obligatoire.</p>
+  <div class="grid2" style="margin:20px 0">
+    <div class="box"><h3>Les 5 verbes du sujet</h3>
+      <table class="stack"><thead><tr><th>Verbe</th><th>Ce qu'il faut écrire</th></tr></thead><tbody>
+      <tr><td>Qu'est-ce que / définir</td><td>Une phrase de définition avec le mot exact du cours (ex. « métaphore d'interaction », « graphe de scène »).</td></tr>
+      <tr><td>À quoi sert / comment fonctionne</td><td>Le principe, les composants, la chaîne capteur → calcul → restitution.</td></tr>
+      <tr><td>Citez / donnez un exemple</td><td>Un exemple <b>nommé</b> et décrit (système, interface, domaine), pas une simple mention.</td></tr>
+      <tr><td>Avantages / limites / comparer</td><td>Au moins deux de chaque côté, idéalement en tableau.</td></tr>
+      <tr><td>Comment faire / décrivez le mécanisme</td><td>Une démarche d'implémentation : collider, trigger, script, moteur physique, étapes numérotées.</td></tr>
+      </tbody></table></div>
+    <div class="box"><h3>Une réponse à 2 points en 6 lignes</h3>
+      <ul>
+        <li><b>Définition</b> exacte, avec le terme du cours.</li>
+        <li><b>Mécanisme</b> en 2 ou 3 étapes, avec un schéma si c'est spatial (CAVE, graphe de scène, rayon).</li>
+        <li><b>Exemple concret</b> : un dispositif, un auteur, une application (Virtuose, Optitrack, Go-Go, PSA…).</li>
+        <li><b>Limite ou compromis</b> : précision, latence, occlusion, coût, cybercinétose, réalisme vs contrôle.</li>
+      </ul>
+      <p class="note">La question « projet » (2017 Q8, 2025 Q16) se prépare avant l'examen : schéma fonctionnel + l'interaction la plus complexe + les fonctions Unity utilisées.</p></div>
+  </div>
+  <h3>Les thèmes qui reviennent d'une année à l'autre</h3>
+  <table class="stack"><thead><tr><th>Thème</th><th>2017</th><th>2025</th><th>Conclusion</th></tr></thead><tbody id="rec"></tbody></table>
+  <p class="note" style="margin-top:12px">Les sujets sont scannés ; les énoncés ci-dessous ont été recopiés à la main. Quelques notions demandées ne figurent pas dans les supports PDF fournis (PVA, foules, file d'attente, rapace) : leurs corrigés sont signalés <span class="hs">hors supports</span> et s'appuient sur des connaissances générales du domaine.</p>
+</div></section>
+
+<section id="cours" class="band" hidden><div class="wrap">
+  <h2>Fiches de cours, dans l'ordre des chapitres</h2>
+  <div class="chips" id="toc"></div>
+  <div id="fiches"></div>
+</div></section>
+
+<section id="quiz" class="band" hidden><div class="wrap">
+  <h2>Les 30 questions d'annales, à rédiger puis corriger</h2>
+  <p>Écris ta réponse comme le jour J, ouvre le corrigé, puis note-toi honnêtement. Ta progression est gardée dans ce navigateur.</p>
+  <div class="tools">
+    <select id="fy" aria-label="Année"><option value="">Toutes les années</option><option value="2017">Automne 2017</option><option value="2025">Automne 2025</option></select>
+    <select id="fc" aria-label="Chapitre"></select>
+    <select id="fs" aria-label="Statut"><option value="">Tous les statuts</option><option value="todo">Pas encore faites</option><option value="ko">À revoir</option><option value="ok">Maîtrisées</option></select>
+    <button class="bt alt" id="shuf">Mélanger</button>
+    <div class="prog" id="prog"></div>
+  </div>
+  <div id="qs"></div>
+</div></section>
+
+<section id="qcm" class="band" hidden><div class="wrap">
+  <h2>QCM flash : une vérification rapide par question d'annale</h2>
+  <p>30 questions à choix unique, tirées des notions que chaque question d'annale mobilise. Utile la veille pour repérer les trous avant de relire la fiche.</p>
+  <div class="tools"><div><span class="score" id="sc">0 / 0</span> <span class="note" id="scn">bonnes réponses</span></div><button class="bt alt" id="rq" style="margin-left:auto">Recommencer</button></div>
+  <div id="mc"></div>
+</div></section>
+</main>
+
+<script>
+{
+const CH={
+intro:{t:"Introduction et usages de la RV",s:"Intro RV A25"},
+inter:{t:"Interaction 3D et manipulation",s:"Cours 2"},
+nav:{t:"Navigation 3D et caméra virtuelle",s:"Cours 3"},
+moteur:{t:"Moteur 3D, graphe de scène, cinématique",s:"Cours 4"},
+visu:{t:"Perception visuelle et interfaces visuelles",s:"Cours 5"},
+proprio:{t:"Proprioception, tracking, haptique",s:"Cours 6 (+ Cours 2)"},
+model:{t:"Modélisation 3D",s:"Cours 7"},
+rendu:{t:"Rendu et illumination",s:"Cours 8"},
+optim:{t:"Optimisation, collisions, GPU",s:"Cours 9"},
+humains:{t:"Humains virtuels, agents, avatars",s:"Cours 10"},
+projet:{t:"Projet RV01 / AI38",s:"Projet de l'UV"}};
+
+const F={
+intro:`<div class="cols"><div>
+<h4>Définitions à savoir par cœur</h4>
+<ul><li><b>Réalité virtuelle</b> : domaine scientifique et technique qui exploite l'informatique et des dispositifs d'interaction pour <b>simuler</b> dans un environnement virtuel le comportement d'<b>entités 3D</b> en interaction <b>temps réel</b> entre elles et avec des utilisateurs en <b>immersion pseudo-naturelle</b> via des <b>canaux sensori-moteurs</b>.</li>
+<li><b>Immersion</b> : état perceptif, mental, émotionnel d'un sujet dont un ou plusieurs sens sont isolés du monde extérieur et alimentés par l'ordinateur.</li>
+<li><b>Réalité augmentée</b> (Azuma 1997) : combine réel et virtuel, en temps réel, objets réels et virtuels semblent cohabiter dans le même monde 3D.</li>
+<li><b>Continuum de Milgram</b> (1994) : du réel au virtuel, la réalité mixte (XR) est entre les deux.</li>
+<li><b>Triangle de Burdea</b> : Immersion, Interaction, Imagination.</li></ul></div><div>
+<h4>Historique (repères)</h4>
+<ul><li>1962 Sensorama ; 1965/68 Ivan Sutherland, « Ultimate Display » et premier casque (HMD).</li>
+<li>1967-80 Brooks, UNC, retour d'effort (Grope, forces moléculaires).</li>
+<li>1982 Furness, casque VCASS « Darth Vader ».</li>
+<li>Années 80 Jaron Lanier, VPL, DataGlove (1987), terme « Virtual Reality ».</li>
+<li>1996 chirurgie hépatique (Cotin) ; 2005 PSA plan de travail virtuel ; 2014 Oculus Rift.</li></ul>
+<h4>Familles d'applications</h4>
+<ul><li><b>Transport</b> : simulateurs de conduite et de vol, conception et revue de projet automobile (PSA VR center), assemblage, maintenance.</li>
+<li>Formation (geste technique, entretien Afpa, immersive learning), visite de lieu, test de produit, jeu, aide à la décision, métavers.</li>
+<li>Réalisme vs crédibilité : vallée de l'étrange (Mori 1970).</li></ul></div></div>`,
+inter:`<div class="cols"><div>
+<h4>Vocabulaire</h4>
+<ul><li><b>Interaction 3D</b> : traduire les actions de l'utilisateur dans le monde réel en tâches dans l'espace virtuel, à travers une interface (matériel + logiciel).</li>
+<li><b>Paradigme d'interaction</b> : ensemble de règles et techniques pour accomplir des tâches dans un EV.</li>
+<li><b>Métaphore d'interaction</b> : un outil virtuel transpose un objet ou concept réel (Sternberger 2006) ; elle regroupe des techniques utilisant le même outil.</li>
+<li><b>Tâches de manipulation</b> : sélection, positionnement, rotation, translation = « briques » réutilisables et paramétrables (Bowman 1999). Repère : objet, scène ou caméra.</li></ul>
+<h4>Classification (Poupyrev 1998)</h4>
+<ul><li><b>Exocentrique</b> (vue de Dieu) : monde en miniature (WIM), scaling automatique.</li>
+<li><b>Égocentrique</b> (1re personne) : <b>main virtuelle</b> (toucher, saisir) et <b>pointeur virtuel</b> (rayon).</li>
+<li><b>Isomorphe</b> : copie du réel, limité par le corps (longueur du bras) et la précision du tracking. <b>Non isomorphe</b> : outils « magiques » (rayon laser, poupée vaudou, bras élastique Go-Go).</li></ul></div><div>
+<h4>Techniques de pointage</h4>
+<ul><li><b>Ray casting</b> : rayon issu de la main, orientation, collision rayon/objet, confirmation (son, couleur, boîte englobante). « Put that there » (Bolt 1980).</li>
+<li><b>Flashlight / aperture</b> : cône de sélection, l'objet le plus proche de l'axe est choisi.</li>
+<li><b>Bubble cursor</b> : bulle dont le rayon s'adapte à la cible la plus proche.</li>
+<li><b>Canne à pêche</b> (Olwal & Feiner 2003) : atteindre les objets inaccessibles.</li></ul>
+<h4>Mains et retours</h4>
+<ul><li>Capture des doigts : marqueurs + caméras, capteurs de courbure, caméras de profondeur (Leap Motion).</li>
+<li>Multimodalité : retours visuel, sonore (sonification), haptique.</li>
+<li><b>Transparence</b> de l'interface : intuitive, sans contrainte ressentie.</li>
+<li>Point de vue 1re / 3e personne ; conflit sensoriel → mal du simulateur.</li></ul></div></div>`,
+nav:`<div class="cols"><div>
+<h4>Navigation</h4>
+<ul><li>Voyager dans le monde virtuel, se déplacer d'un point à un autre ; tâche universelle mais complexe en EV.</li>
+<li>3 tâches : <b>exploration</b> (sans but explicite, construire la connaissance spatiale, charge cognitive légère, wayfinding), <b>recherche</b> (but précis, naïve ou ciblée, minimap, libre ou guidée, évitement d'obstacles et d'occlusions), <b>manœuvre</b> (petits mouvements précis, idéalement mouvement physique de l'utilisateur).</li></ul>
+<h4>Caméra virtuelle</h4>
+<ul><li>Outil qui visualise la scène depuis un point de vue. Paramètres : <b>focale</b>, <b>profondeur de champ</b>, plans <b>near</b> et <b>far</b> (rien n'est affiché hors de cette zone).</li>
+<li>Peut être : à la place des yeux du personnage, attachée à un personnage (3e pers.), au contrôleur (in hand), à un groupe cible, à un lieu, au-dessus de la scène.</li>
+<li>Trajectoire prédéfinie (visualisation figée) ou pilotée (souris 3D, wand, tracking de tête).</li></ul></div><div>
+<h4>Métaphores (Ware & Osborne 1990)</h4>
+<ul><li><b>Eyeball in hand</b> : le tracker dans la main est l'œil.</li>
+<li><b>Scene in hand</b> : on déplace la scène elle-même.</li>
+<li><b>Flying vehicle</b> : la main pilote un véhicule volant.</li></ul>
+<h4>Interfaces de navigation</h4>
+<ul><li><b>Pointage</b> : direction pointée séparée du regard, vecteur normalisé × vitesse.</li>
+<li><b>Orientation du torse</b> : même principe, moins précis.</li>
+<li><b>Simulation de la marche</b> : GaitMaster (Iwata), système mécatronique.</li>
+<li><b>Interfaces tangibles</b> : vrai vélo, volant, skis : sans apprentissage.</li>
+<li>Complément courant : téléportation par arc, utile contre la cybercinétose.</li></ul>
+<h4>Cybercinétose</h4>
+<ul><li>Conflit entre vision (mouvement) et oreille interne (immobile) → nausées. Réduire la latence, limiter les accélérations, vignettage.</li></ul></div></div>`,
+moteur:`<div class="cols"><div>
+<h4>Moteur 3D</h4>
+<ul><li>Intermédiaire entre le développeur et les librairies graphiques bas niveau (OpenGL, DirectX) : la librairie gère points et polygones, le moteur gère <b>objets et scène</b>.</li>
+<li>Unity, Unreal (Epic) : optimisation, moteur physique, éclairage, collisions, IA, animation.</li>
+<li>Ne modélise pas : on <b>importe</b> depuis un modeleur (Blender, Maya, 3DS Max, Catia). Attention aux repères : Unity Y vers le haut, Blender Z vers le haut.</li>
+<li><b>Scene manager</b> : liste tous les éléments de la scène (modèles, lumières, caméras) pour les envoyer au rendu à chaque frame ; gère les objets persistants entre scènes.</li></ul>
+<h4>Graphe de scène</h4>
+<ul><li>Structure <b>hiérarchique de nœuds</b> (géométrie, lumière, transformation : translation, rotation, scaling).</li>
+<li>Les transformations s'<b>accumulent</b> du parent vers l'enfant (push/pop OpenGL) : un enfant hérite du repère de son parent.</li>
+<li><b>Instanciation</b> : une roue définie une fois, référencée 4 fois.</li>
+<li>Organisation spatiale (quartiers, est/ouest) pour optimiser la navigation et le culling, ou par type pour la sélection.</li></ul></div><div>
+<h4>Mouvement</h4>
+<ul><li><b>Cinématique</b> : mouvement décrit explicitement en fonction du temps, sans les forces (position, vitesse, accélération). Keyframes, trajectoires, degrés de liberté, cinématique directe (end effector) et inverse. Grand contrôle, faible réalisme.</li>
+<li><b>Dynamique</b> : on décrit les propriétés physiques, le système déduit le mouvement (2e loi de Newton, équations différentielles discrétisées). Dynamique directe (position en fonction des forces) et inverse. Faible contrôle, grand réalisme.</li>
+<li><b>Comportementale</b> : comportements autonomes (oiseau, trafic).</li></ul>
+<h4>Boucle temps réel</h4>
+<ul><li>Lire les entrées → calculer l'état du monde → rendre vers les sorties, toutes les x ms (≥ 30 Hz, plus en stéréo).</li>
+<li><b>Latence totale</b> = capteur + transmission + calcul du nouvel état + rendu.</li>
+<li>Mode auteur (authoring) vs mode player (runtime).</li></ul></div></div>`,
+visu:`<div class="cols"><div>
+<h4>Percevoir la 3D</h4>
+<ul><li>Indices <b>cognitifs</b> (expérience, lumière/ombre, taille relative) et <b>physiologiques</b> : <b>convergence</b> (les yeux tournent vers l'objet) et <b>accommodation</b> (le cristallin fait la mise au point).</li>
+<li><b>Stéréoscopie</b> : une image par œil, la <b>parallaxe</b> crée une image virtuelle devant ou derrière l'écran.</li>
+<li>Conflit convergence/accommodation en RV : fatigue visuelle.</li></ul>
+<h4>Technologies stéréo</h4>
+<ul><li><b>Anaglyphe</b> rouge/cyan : simple, couleurs fausses, fatigue.</li>
+<li><b>Lunettes actives</b> : obturateurs LCD synchronisés (IR), images séquentielles, 60 Hz par œil.</li>
+<li><b>Lunettes passives polarisées</b> : multiplexage spatial (lignes) ou temporel ; perte de luminosité ; polarisation circulaire pour pencher la tête.</li>
+<li><b>Autostéréoscopie</b> : réseau lenticulaire ou barrière de parallaxe, sans lunettes, points de vue limités.</li></ul></div><div>
+<h4>Interfaces visuelles</h4>
+<ul><li><b>CAVE</b> : salle cubique de 4, 5 ou 6 faces rétroprojetées en stéréo, forte immersion, plusieurs utilisateurs mais un seul tracké.</li>
+<li><b>Workbench / Holobench</b> : 1 ou 2 écrans (table + mur), manipulation fine, petit groupe.</li>
+<li><b>Visiodome</b> : projection sphérique 180°.</li>
+<li><b>Casque (HMD)</b> : de Sutherland à l'Oculus Rift.</li></ul>
+<h4>Critères de choix</h4>
+<ul><li>Résolution, latence, field of view, field of regard, fréquence, technologie 3D et synchronisation, luminosité, colorimétrie, projection avant/arrière et recul.</li></ul></div></div>`,
+proprio:`<div class="cols"><div>
+<h4>Proprioception</h4>
+<ul><li>Capacité du cerveau à connaître à tout instant la position du corps dans l'espace.</li>
+<li><b>Vestibule (oreille interne)</b> : perçoit les accélérations et la <b>verticalité</b>. Il mesure l'accélération totale = accélération du mouvement + gravité ; il ne distingue donc pas une inclinaison d'une accélération linéaire → illusions (cabine de simulateur inclinée = sensation d'accélération).</li>
+<li><b>Sens kinesthésique</b> : position des membres, poids d'un objet (récepteurs des articulations, tendons, muscles).</li>
+<li>Limites RV : latence, dérive, précision, incohérences sensorimotrices, automatismes du réel mal transposés.</li></ul>
+<h4>Localisation, 6 DDL</h4>
+<ul><li>3 translations (position) + 3 rotations : lacet, roulis, tangage.</li>
+<li><b>Gyroscope</b> → orientation ; <b>accéléromètre</b> → accélération, intégrée en vitesse puis position (dérive).</li></ul></div><div>
+<h4>Types de trackers</h4>
+<table><thead><tr><th>Type</th><th>+</th><th>−</th></tr></thead><tbody>
+<tr><td>Mécanique (bras)</td><td>précis, peu de latence</td><td>encombrant, volume limité</td></tr>
+<tr><td>Électromagnétique (Polhemus, Flock of Birds, Razer Hydra)</td><td>petit, léger, pas d'occlusion</td><td>interférences métal, latence, petit volume</td></tr>
+<tr><td>Acoustique (ultrasons)</td><td>peu coûteux</td><td>bruit, occlusion, lent</td></tr>
+<tr><td>Optique IR à marqueurs (Optitrack, ART)</td><td>très précis</td><td>occlusions, coût, calibration</td></tr>
+<tr><td>Optique sans marqueur (Kinect, Leap)</td><td>pas cher, non intrusif</td><td>petit espace, occlusions, précision</td></tr>
+<tr><td>Hybride (Wiimote, HTC Vive, casques autonomes)</td><td>combine IMU + optique</td><td>complexité</td></tr></tbody></table>
+<h4>Haptique</h4>
+<ul><li>Du grec « toucher ». <b>Tactile</b> (peau : texture, vibration, température) et <b>kinesthésique</b> (retour d'effort).</li>
+<li>Boucle sensori-motrice : position de l'effecteur → détection de collision → calcul de l'effort → actionneurs (moteurs électriques, pneumatiques).</li>
+<li>Dispositifs : Virtuose 6DOF (Haption), CyberForce, CyberGrasp, gants SenseGlove, HaptX, CyberTouch (vibreurs), exosquelettes.</li>
+<li>Psychophysique : seuil absolu, seuil relatif (JND).</li></ul></div></div>`,
+model:`<div class="cols"><div>
+<h4>Représentations volumiques</h4>
+<ul><li><b>CSG</b> : arbre dont les feuilles sont des primitives (cube, cylindre, sphère) et les nœuds des opérations booléennes (union, intersection, soustraction) ou des transformations. Précis, facile à créer, mais coûteux à afficher.</li>
+<li><b>Voxels</b> : liste de cellules cubiques égales (pixels 3D), médecine.</li>
+<li><b>Décomposition en cellules</b> : cellules paramétrées de formes différentes ; « cellules et portails » pour le temps réel.</li>
+<li><b>Octree</b> : subdivision récursive de l'espace en 8 ; collisions, occlusion, multirésolution.</li>
+<li><b>Balayage</b> : un contour déplacé le long d'une trajectoire (translation, rotation).</li></ul></div><div>
+<h4>Représentations surfaciques</h4>
+<ul><li><b>B-Rep</b> : l'objet est décrit par sa frontière : sommets, arêtes, faces. Facile à visualiser, booléens compliqués.</li>
+<li><b>Polygones maillés</b> : arêtes partagées par au plus 2 polygones ; c'est ce que la carte graphique affiche (facettes triangulaires).</li>
+<li><b>Courbes et surfaces mathématiques</b> : Bézier (points de contrôle, polynômes de Bernstein, enveloppe convexe), B-splines, NURBS (rationnelles, cercles exacts).</li>
+<li>Filaire (wireframe) : sommets et segments seulement, ambigu.</li></ul>
+<h4>Pour un tissu (simulateur chirurgical)</h4>
+<ul><li>Surface maillée pour l'affichage + modèle déformable physique (masses-ressorts, éléments finis) pour le comportement.</li></ul></div></div>`,
+rendu:`<div class="cols"><div>
+<h4>Lumière</h4>
+<ul><li>Photon : énergie à une longueur d'onde ; réflexion, réfraction, absorption, diffraction.</li>
+<li><b>BRDF</b> : rapport lumière émise / reçue, pour chaque direction d'entrée et de sortie.</li>
+<li>Image parfaite = infinité de photons → on simplifie.</li></ul>
+<h4>Illumination locale</h4>
+<ul><li>Chaque objet éclairé par une source ponctuelle, <b>sans interaction entre objets</b> : pas d'ombres portées, pas de reflets. Rapide (3DS Max standard).</li>
+<li><b>Ambiante</b> : I = Ia·ka, constante partout ; évite les zones noires, modélise grossièrement les réflexions multiples, ne donne pas de relief.</li>
+<li><b>Diffuse</b> (Lambert, surfaces mates) : I = Kd·Is·cos θ, θ angle entre normale et direction de la source.</li>
+<li><b>Spéculaire</b> (Phong 1975) : I = Ks·Is·cosⁿα, reflet brillant, n dépend du matériau.</li>
+<li>Modèle complet : I = Ka·Ia + Fd·Is[Kd(N·L) + Ks cosⁿα].</li></ul></div><div>
+<h4>Ombrage</h4>
+<ul><li><b>Flat</b> : une couleur par facette, effet de Mach.</li>
+<li><b>Gouraud</b> : intensités aux sommets interpolées.</li>
+<li><b>Phong</b> : normales interpolées, reflets spéculaires dans la facette.</li></ul>
+<h4>Illumination globale</h4>
+<ul><li>Interactions entre objets, transport de la lumière, conservation de l'énergie (équation du rendu, insoluble telle quelle).</li>
+<li><b>Lancer de rayons</b> : un rayon par pixel depuis l'œil, puis rayons réfléchi, réfracté et d'ombre ; tous les objets supposés spéculaires. Gère ombres, transparence, reflets ; lent (99 % du temps en intersections, accéléré par boîtes englobantes, grilles, octrees, BSP).</li>
+<li><b>Radiosité</b> : échanges d'énergie entre patchs diffus (facteurs de forme), indépendante du point de vue ; mémoire, diffus pur.</li></ul></div></div>`,
+optim:`<div class="cols"><div>
+<h4>Objectif</h4>
+<ul><li>Tenir le frame rate (FPS) et alléger la mémoire.</li>
+<li><b>Simplifier les maillages</b> : géométrie discrète, zones concentriques autour de la caméra ; bump mapping pour garder le relief.</li>
+<li><b>Mip mapping</b> : textures pré-réduites selon la distance.</li>
+<li><b>Billboards / imposteurs</b> : polygone texturé toujours face à la caméra (arbres, foules lointaines), skybox.</li>
+<li><b>LOD</b> (Burdea & Coiffet) : plusieurs versions d'un objet selon la distance ou la taille à l'écran. Statique (géométrie discrète, transitions par alpha blending ou morphing, hystérésis) ou adaptatif. Unity : LODGroup.</li></ul></div><div>
+<h4>Collisions</h4>
+<ul><li>Un objet dynamique parmi des statiques : intersection de <b>boîtes englobantes</b>.</li>
+<li>Plusieurs dynamiques : tests hiérarchiques (boîtes → faces → portions de faces), partition de l'espace (octree).</li>
+<li>Bibliothèque : test à partir d'une configuration cinématique → informations géométriques → solveur mécanique qui calcule les nouvelles positions.</li></ul>
+<h4>Calcul parallèle et GPU</h4>
+<ul><li><b>Pipelining</b> : étapes en chaîne (transformations, clipping, intersection) occupées en permanence.</li>
+<li>Multiprocesseurs : ray packets, object packets.</li>
+<li>La carte graphique (shaders Cg : vertex et pixel) fait transformations, projection, rastérisation, z-buffer, ombrage, textures. Attention aux goulets d'étranglement.</li></ul></div></div>`,
+humains:`<div class="cols"><div>
+<h4>Avatar et embodiment</h4>
+<ul><li><b>Avatar</b> : représentation de l'utilisateur, piloté par lui.</li>
+<li><b>Embodiment (incarnation)</b> : entrer dans un corps virtuel, pareil ou différent du sien ; <b>double perception</b> simultanée du corps réel et du corps virtuel.</li>
+<li>Conséquences : pilotage du corps virtuel, <b>agency</b> (agir sur le monde), <b>effet Proteus</b> (Yee & Bailenson 2007 : on se comporte selon son avatar).</li>
+<li>Exemples : empathie au travail (Manzalab pour Accenture), Le Bal de Paris (Blanca Li), réalité diminuée.</li></ul></div><div>
+<h4>Agents</h4>
+<ul><li><b>Agent virtuel</b> : entité autonome dont le comportement est calculé.</li>
+<li><b>ACA / ECA</b> (agent conversationnel animé / embodied conversational agent) : agent incarné qui communique par la parole, les expressions faciales, les postures, et exprime des émotions (Pelachaud, ISIR ; modèle FAtiMA). Projets SocialTouch (toucher social), MATCH.</li>
+<li>Limites : vallée de l'étrange, crédibilité, cybersécurité (on se confie plus à un agent), éthique et gouvernance des métavers.</li></ul>
+<h4>PVA et foules <span class="hs">hors supports</span></h4>
+<ul><li><b>PVA</b> : personnage virtuel autonome, boucle perception → décision → action.</li>
+<li><b>Foules</b> : règles locales de Reynolds (séparation, alignement, cohésion), steering behaviors, navmesh + A*, instanciation et LOD/imposteurs.</li></ul></div></div>`,
+projet:`<p>Question obligatoire en 2025, présente aussi en 2017. Prépare une fiche personnelle :</p>
+<ul><li>Un <b>schéma fonctionnel</b> : utilisateur → interfaces d'entrée (casque, contrôleurs, tracking) → moteur 3D (scènes, graphe de scène, scripts, moteur physique) → sorties (visuel, son, vibration).</li>
+<li>L'<b>interaction la plus complexe</b>, décomposée en briques : sélection, saisie, déplacement, condition de réussite, retours sensoriels.</li>
+<li>Les <b>fonctions Unity</b> réellement utilisées : <code>OnTriggerEnter</code>, <code>OnCollisionEnter</code>, <code>Physics.Raycast</code>, <code>Rigidbody.AddForce</code>, <code>Instantiate</code>, <code>SetParent</code>, <code>XRGrabInteractable</code>, events <code>selectEntered</code>, <code>Update</code> / <code>FixedUpdate</code>, <code>SendHapticImpulse</code>…</li>
+<li>Les difficultés rencontrées et comment tu les as résolues.</li></ul>`};
+
+const Q=[
+{y:2017,n:1,c:"intro",q:"Usages : donner un exemple d'usage de la réalité virtuelle dans le domaine du transport. Décrivez le système utilisé, ses avantages et ses limites.",
+a:"Un seul exemple, mais développé en trois parties : le système (matériel + logiciel), les avantages, les limites. Ne pas se contenter de « simulateur de conduite ».",
+r:`<p><b>Exemple : simulateur de conduite automobile</b> (formation ou ergonomie de l'habitacle).</p>
+<ul><li><b>Système</b> : cabine réelle (volant, pédales = interfaces tangibles) posée sur une plateforme à vérins (hexapode, 6 DDL) ; affichage par écrans enveloppants ou casque avec tracking de tête ; moteur 3D qui calcule le modèle dynamique du véhicule et le trafic (modèle comportemental) ; son spatialisé, retour d'effort dans le volant.</li>
+<li><b>Avantages</b> : sécurité (situations dangereuses sans risque), scénarios reproductibles et paramétrables, mesure des performances du conducteur, coût moindre que des essais réels, évaluation d'un véhicule avant prototype physique.</li>
+<li><b>Limites</b> : <b>mal du simulateur / cybercinétose</b> (conflit vision / oreille interne), accélérations soutenues impossibles à restituer (les vérins inclinent la cabine), latence, champ de vision, coût de la plateforme, réalisme du comportement des autres usagers.</li></ul>
+<p class="note">Autres exemples valables : simulateur de vol, revue de projet automobile en CAVE (PSA VR center), formation à la maintenance ferroviaire ou aéronautique.</p>`,
+k:["simulateur","plateforme à vérins","interfaces tangibles","immersion","cybercinétose","temps réel"],
+m:{q:"Pourquoi un simulateur de conduite peut-il provoquer un malaise ?",o:["Conflit entre information visuelle et vestibulaire","Résolution trop élevée de l'écran","Le volant n'a pas de retour d'effort","La scène n'utilise pas de LOD"],a:0,e:"Les yeux voient un mouvement que l'oreille interne ne ressent pas (ou pas pareil) : c'est le mal du simulateur."}},
+{y:2017,n:2,c:"inter",q:"Interactions 3D : qu'est-ce que le ray casting ? Pourquoi le ray casting n'est-il pas toujours la meilleure interaction 3D ?",
+a:"Définir la technique (métaphore du pointeur virtuel, égocentrique) puis donner des limites précises et des alternatives.",
+r:`<ul><li><b>Définition</b> : technique de <b>sélection par pointage</b> (métaphore égocentrique du pointeur virtuel). Un rayon part de la main ou du contrôleur tracké, selon son orientation ; on calcule l'<b>intersection rayon / objet</b> (collision avec le collider ou la boîte englobante) ; un événement confirme la sélection avec un <b>retour sensoriel</b> (surbrillance, son, vibration).</li>
+<li><b>Limites</b> :
+<ul><li>Petits objets lointains : une petite erreur angulaire (tremblement, bruit du tracker) devient un grand déplacement au bout du rayon.</li>
+<li>Scènes denses ou objets occultés : le rayon touche le premier objet.</li>
+<li>Bon pour sélectionner, médiocre pour <b>manipuler</b> : l'objet ne tourne qu'autour de la main, la profondeur est difficile à contrôler.</li>
+<li>Non isomorphe : moins naturel que la main pour un objet proche.</li></ul></li>
+<li><b>Alternatives</b> : flashlight / cône d'ouverture, bubble cursor, canne à pêche, main virtuelle ou Go-Go selon la tâche, le contexte et la charge cognitive.</li></ul>`,
+k:["pointeur virtuel","égocentrique","intersection","retour sensoriel","flashlight","bubble cursor"],
+m:{q:"Quelle technique compense le mieux le manque de précision du ray casting sur de petites cibles ?",o:["Flashlight (cône de sélection)","Monde en miniature","Scene in hand","Lunettes actives"],a:0,e:"Le cône tolère l'erreur angulaire et choisit l'objet le plus proche de son axe."}},
+{y:2017,n:3,c:"visu",q:"Interfaces de visualisation en RV : à quoi sert un CAVE ? Décrivez en détail sa structure, son fonctionnement et les différentes options possibles pour ce type d'interfaces.",
+a:"Question de description : usage, structure physique (un schéma vaut beaucoup), chaîne de fonctionnement (projection stéréo + tracking de tête), puis les options.",
+r:`<ul><li><b>Usage</b> : immersion forte à l'échelle 1, à plusieurs, en voyant son propre corps : revue de projet et design automobile (PSA), architecture, visualisation scientifique, formation.</li>
+<li><b>Structure</b> : salle cubique de 3 m environ, 4 à 6 faces (3 murs + sol, parfois plafond et 4e mur) ; écrans en verre, acrylique ou toile <b>rétroprojetés</b> (sol en projection directe), souvent via des miroirs pour réduire le recul ; un ou deux vidéoprojecteurs par face ; cluster de PC synchronisés.</li>
+<li><b>Fonctionnement</b> : rendu <b>stéréoscopique</b> (une image par œil) ; <b>tracking de la tête</b> (caméras IR + marqueurs sur les lunettes) : la perspective de chaque face est recalculée en temps réel selon la position de l'œil ; interaction par wand / flystick tracké ; son spatialisé.</li>
+<li><b>Options</b> : nombre de faces (4, 5, 6) ; stéréo <b>active</b> (lunettes à obturateurs synchronisées par IR) ou <b>passive</b> (polarisation, perte de luminosité) ; projection avant ou arrière ; nombre d'utilisateurs suivis (un seul a le point de vue exact) ; interacteurs, haptique.</li>
+<li><b>Critères</b> : résolution, luminosité, colorimétrie, raccord entre faces, FOV/FOR, latence.</li></ul>`,
+k:["rétroprojection","stéréoscopie active/passive","tracking de tête","4 à 6 faces","un seul utilisateur tracké","field of regard"],
+m:{q:"Dans un CAVE, pourquoi la tête de l'utilisateur est-elle trackée ?",o:["Pour recalculer la perspective de chaque face selon la position des yeux","Pour synchroniser les lunettes actives","Pour mesurer la luminosité","Pour déclencher le retour haptique"],a:0,e:"Sans tracking, la perspective n'est juste que pour un seul point fixe."}},
+{y:2017,n:4,c:"proprio",q:"Interfaces haptiques : à quoi sert une interface haptique, et comment fonctionne-t-elle ? Si l'on doit utiliser une interface haptique pour un simulateur chirurgical, quelle modélisation 3D des tissus doit-on faire ?",
+a:"Deux parties : le principe (tactile vs kinesthésique, boucle sensori-motrice) puis un vrai choix de modèle : tissu déformable, modèle dynamique.",
+r:`<ul><li><b>À quoi sert</b> : restituer le sens du <b>toucher</b> : tactile (texture, vibration, température) et <b>kinesthésique</b> (retour d'effort : dureté, poids, résistance). Améliore l'immersion et la précision du geste.</li>
+<li><b>Fonctionnement</b> : boucle sensori-motrice : capteurs de position de l'effecteur (bras à retour d'effort Virtuose, gant à exosquelette) → <b>détection de collision</b> avec l'objet virtuel → calcul de l'effort (ex. ressort : F = −k × pénétration, + amortissement) → <b>actionneurs</b> (moteurs électriques, pneumatiques) qui appliquent la force. Boucle très rapide (de l'ordre du kHz, bien plus que l'image).</li>
+<li><b>Tissus d'un simulateur chirurgical</b> : un <b>modèle déformable</b> et non un solide rigide : maillage surfacique (B-Rep / polygones) pour l'affichage, couplé à un modèle <b>dynamique</b> : masses-ressorts ou éléments finis, avec élasticité, frottements visqueux, découpe éventuelle. Compromis temps réel / réalisme (ex. chirurgie hépatique de Cotin, 1996).</li></ul>`,
+k:["tactile","kinesthésique","retour d'effort","boucle sensori-motrice","masses-ressorts","éléments finis"],
+m:{q:"Pour simuler un foie sous un bistouri haptique, quel modèle choisir ?",o:["Modèle déformable dynamique (masses-ressorts / éléments finis)","Modèle CSG rigide","Billboard texturé","Animation par keyframes"],a:0,e:"Le tissu doit se déformer et renvoyer un effort cohérent : il faut un modèle physique."}},
+{y:2017,n:5,c:"proprio",q:"Qu'est-ce que le tracking optique ? Donnez les avantages et les inconvénients de cette technologie de tracking par rapport aux autres technologies.",
+a:"Définir, puis comparer explicitement aux autres familles (mécanique, électromagnétique, acoustique, inertiel). Un tableau est idéal.",
+r:`<ul><li><b>Définition</b> : localisation (position + orientation, 6 DDL) par <b>caméras</b>. Avec marqueurs : caméras infrarouges et constellations de marqueurs réfléchissants (passifs) ou LED (actifs) : Optitrack, ART. Sans marqueur : vision par ordinateur et capteur de profondeur (Kinect, Leap Motion). Variante inside-out : caméras sur le casque.</li>
+<li><b>Avantages</b> : très grande précision, pas de fil, grand volume de travail, pas d'interférence électromagnétique, faible latence, peut suivre de nombreux points (corps entier).</li>
+<li><b>Inconvénients</b> : <b>occlusions</b> (ligne de vue nécessaire), coût élevé (systèmes IR), calibration, sensibilité à l'éclairage et aux reflets ; sans marqueur, précision moyenne et petit espace.</li>
+<li><b>Comparaison</b> : électromagnétique = pas d'occlusion mais interférences avec le métal et petit volume ; mécanique = précis mais encombrant ; acoustique = sensible au bruit ; inertiel = pas d'occlusion mais dérive.</li></ul>`,
+k:["marqueurs passifs/actifs","caméras IR","occlusion","6 DDL","Optitrack","dérive (inertiel)"],
+m:{q:"Quel est le principal défaut du tracking optique ?",o:["Les occlusions","Les interférences avec le métal","La dérive dans le temps","Le poids des capteurs"],a:0,e:"Les caméras doivent voir les marqueurs ; le métal gêne l'électromagnétique, la dérive concerne l'inertiel."}},
+{y:2017,n:6,c:"optim",q:"La carte graphique est utilisée pour le calcul du rendu. Pouvez-vous donner deux types d'opérations effectuées spécifiquement par la carte ?",
+a:"Nommer deux étapes du pipeline graphique et dire ce qu'elles font. Citer les shaders est un plus.",
+r:`<ul><li><b>Transformations géométriques des sommets</b> (vertex shader) : translations, rotations, homothéties, projection en perspective, clipping.</li>
+<li><b>Rastérisation et calcul des pixels</b> (pixel / fragment shader) : éclairage et ombrage (Gouraud, Phong), plaquage de textures et mip mapping.</li>
+<li><b>Élimination des parties cachées</b> par z-buffer.</li>
+<li>Calcul parallèle massif, pipelining ; shaders programmables (langage Cg de NVIDIA).</li></ul>`,
+k:["vertex shader","pixel shader","rastérisation","z-buffer","textures","pipeline"],
+m:{q:"Quelle opération est faite par le vertex shader ?",o:["Projection des sommets à l'écran","Calcul de la radiosité","Détection des intentions de l'utilisateur","Compression des fichiers audio"],a:0,e:"Le vertex shader transforme chaque sommet ; le pixel shader colore les fragments."}},
+{y:2017,n:7,c:"rendu",q:"Quelle est la différence entre un modèle d'illumination local par rapport à un modèle global ? Que veut dire modèle diffus ? Que veut dire modèle ambiant ?",
+a:"Trois définitions distinctes, avec les formules si possible.",
+r:`<ul><li><b>Local</b> : chaque point est éclairé directement par les sources, <b>sans interaction entre objets</b> : pas d'ombres portées ni de reflets ; calcul simple et rapide (temps réel). <b>Global</b> : prend en compte le <b>transport de la lumière</b> entre objets (réflexions, réfractions, conservation de l'énergie) : lancer de rayons, radiosité ; réaliste mais coûteux.</li>
+<li><b>Diffus</b> (Lambert) : surfaces mates qui renvoient la lumière également dans toutes les directions ; l'intensité ne dépend que de l'angle entre la normale et la source : I = Kd · Is · cos θ.</li>
+<li><b>Ambiant</b> : lumière non ponctuelle, constante partout : I = Ia · ka ; approxime les réflexions multiples et évite qu'un objet à l'ombre soit noir, mais ne donne aucun relief.</li></ul>`,
+k:["interactions entre objets","lancer de rayons","radiosité","Lambert","I = Kd·Is·cos θ","I = Ia·ka"],
+m:{q:"La composante diffuse dépend de…",o:["L'angle entre la normale et la direction de la source","La position de l'observateur","Uniquement de la couleur ambiante","Du nombre de rebonds"],a:0,e:"Lambert : I = Kd·Is·cos θ, indépendante de l'œil (contrairement au spéculaire)."}},
+{y:2017,n:8,c:"projet",q:"Faire un schéma fonctionnel de votre projet RV01 et commentez les différents aspects de l'application en détaillant les parties les plus complexes.",
+a:"À préparer à l'avance : un schéma en blocs entrées → moteur → sorties, puis le zoom sur la partie difficile.",
+r:`<ul><li><b>Schéma</b> : Utilisateur → interfaces d'entrée (casque, contrôleurs, tracking) → moteur de RV / Unity (scene manager, graphe de scène, scripts d'interaction, moteur physique, collisions) → sorties (rendu stéréo, son, vibrations) → utilisateur. Ajouter les données (modèles importés du modeleur, scénario).</li>
+<li><b>Aspects à commenter</b> : navigation choisie, techniques de manipulation, retours sensoriels, scénario, optimisation.</li>
+<li><b>Partie complexe</b> : la décomposer en briques (sélection, saisie, déplacement, validation), donner les composants et scripts, la difficulté et sa solution.</li></ul>
+<p class="note">Remplis la fiche « Projet » avec ton propre projet.</p>`,
+k:["schéma fonctionnel","boucle temps réel","briques d'interaction","scripts"],
+m:{q:"Dans un schéma fonctionnel de RV, où place-t-on la détection de collision ?",o:["Dans le moteur 3D / moteur physique","Dans le casque","Dans le modeleur 3D","Dans les lunettes stéréo"],a:0,e:"C'est un calcul de l'état du monde, fait par le moteur à chaque frame."}},
+{y:2017,n:9,c:"moteur",q:"Moteur 3D : qu'est-ce qu'un graphe de scène, et quelles sont ses caractéristiques ? Optimisation 3D : que veut dire LOD et comment peut-on le mettre en œuvre ? Donnez un exemple.",
+a:"Deux questions en une : graphe de scène (hiérarchie, héritage des transformations) et LOD (principe + mise en œuvre concrète).",
+r:`<ul><li><b>Graphe de scène</b> : structure <b>hiérarchique de nœuds</b> qui organise la scène (approche objet) : nœuds de géométrie, lumière, transformation (translation, rotation, échelle). Les transformations <b>s'accumulent</b> du parent vers l'enfant (un enfant hérite du repère du parent) ; <b>instanciation</b> (une roue référencée 4 fois) ; organisation spatiale pour optimiser le rendu et la navigation ; adapté à l'interaction ; sauvegardable.</li>
+<li><b>LOD</b> (Level Of Detail) : afficher une version plus ou moins détaillée d'un objet selon sa distance à la caméra ou sa taille à l'écran ; inutile d'afficher tous les polygones d'un objet lointain.</li>
+<li><b>Mise en œuvre</b> : plusieurs maillages simplifiés par objet (LOD0, LOD1, LOD2…) + seuils de distance ; transitions par alpha blending ou morphing, hystérésis pour éviter le clignotement ; LOD adaptatif. <b>Exemple</b> : arbre à 5 000 polygones près, 500 à mi-distance, billboard au loin ; dans Unity, composant <b>LODGroup</b>.</li></ul>`,
+k:["hiérarchie de nœuds","héritage des transformations","instanciation","LOD","LODGroup","alpha blending / morphing"],
+m:{q:"Si on tourne un nœud parent dans le graphe de scène…",o:["Tous ses enfants tournent avec lui","Seul le parent tourne","Les enfants tournent en sens inverse","Le LOD change"],a:0,e:"Les transformations s'accumulent le long de la hiérarchie."}},
+{y:2017,n:10,c:"humains",q:"Qu'appelle-t-on PVA ? Quelle est la différence entre modélisation cinématique du PVA et modélisation cognitive ? Que pensez-vous de la capacité perceptive d'un PVA ?",
+a:"Définir l'acronyme, opposer « comment il bouge » à « comment il décide », puis donner un avis argumenté sur la perception simulée. Notion absente des supports 2025 (ancien programme).",
+r:`<p><span class="hs">hors supports</span></p>
+<ul><li><b>PVA</b> : Personnage Virtuel Autonome : humanoïde de l'EV qui perçoit, décide et agit seul (boucle perception → décision → action), sans être piloté par un utilisateur, contrairement à un avatar.</li>
+<li><b>Modélisation cinématique</b> : décrit <b>le mouvement</b> du corps : squelette articulé, keyframes, trajectoires, cinématique inverse pour atteindre une cible, motion capture.</li>
+<li><b>Modélisation cognitive</b> : décrit <b>la décision</b> : buts, connaissances, mémoire, planification, émotions (machines à états, règles, modèles d'émotions type FAtiMA). Elle choisit quoi faire ; la cinématique réalise le geste.</li>
+<li><b>Capacité perceptive</b> : simulée et limitée : capteurs virtuels (cône de vision, raycasts de visibilité, rayon d'audition). Le PVA pourrait tout savoir en lisant le graphe de scène ; il faut au contraire <b>restreindre</b> sa perception pour qu'il soit crédible. Elle reste pauvre par rapport à l'humain (pas de vraie vision, pas d'interprétation fine des gestes de l'utilisateur).</li></ul>`,
+k:["autonomie","perception-décision-action","cinématique inverse","modèle cognitif","perception simulée"],
+m:{q:"Qu'est-ce qui distingue un PVA d'un avatar ?",o:["Le PVA décide seul, l'avatar est piloté par l'utilisateur","Le PVA est toujours plus réaliste","L'avatar n'a pas de squelette","Le PVA n'existe qu'en réalité augmentée"],a:0,e:"Avatar = représentation de l'utilisateur ; PVA/agent = autonome."}},
+{y:2025,n:1,c:"intro",q:"Applications de la RV : citez deux exemples d'applications dans le domaine du transport et décrivez-les.",
+a:"Deux exemples différents, chacun décrit (interfaces, usage, intérêt). Même thème qu'en 2017.",
+r:`<ul><li><b>Simulateur de conduite / de vol</b> : cabine réelle avec commandes tangibles sur plateforme à vérins, écrans enveloppants ou casque, modèle dynamique du véhicule. Sert à former (situations dangereuses, pannes) et à évaluer le conducteur. Limite : cybercinétose, accélérations soutenues non restituées.</li>
+<li><b>Conception et revue de projet automobile</b> : maquette numérique à l'échelle 1 dans un CAVE ou au casque (PSA VR center) : on s'assoit dans un habitacle virtuel, on évalue visibilité, ergonomie, design, avant tout prototype physique ; plusieurs décideurs ensemble (embodied cognition).</li>
+<li>Autres : formation à la maintenance (trains, avions) avec manipulation 3D et haptique ; assemblage sur plan de travail virtuel (PSA 2005).</li></ul>`,
+k:["simulateur","revue de projet","échelle 1","CAVE","formation","prototypage virtuel"],
+m:{q:"Quel avantage majeur de la revue de projet automobile en RV ?",o:["Évaluer l'habitacle à l'échelle 1 avant tout prototype physique","Supprimer tout besoin de modélisation 3D","Éviter le tracking","Remplacer les essais en crash réels"],a:0,e:"Le prototypage virtuel réduit coûts et délais."}},
+{y:2025,n:2,c:"proprio",q:"Perception : pour le sens proprioceptif, on parle de percevoir la verticalité. Quel est l'organe humain qui permet de percevoir cette verticalité ? Que se passe-t-il si cet organe fonctionne mal ?",
+a:"Réponse attendue : l'oreille interne (vestibule), son principe (accélérations, gravité), puis les conséquences : vertiges, déséquilibre, lien avec le mal du simulateur.",
+r:`<ul><li><b>Organe</b> : l'<b>oreille interne</b>, le <b>système vestibulaire</b> (vestibule). Ses capteurs (otolithes pour les accélérations linéaires et la gravité, canaux semi-circulaires pour les rotations) envoient un message nerveux qui dépend de l'angle entre la tête et la verticale.</li>
+<li><b>S'il fonctionne mal</b> : vertiges, perte d'équilibre, mauvaise perception de l'orientation, nausées ; le cerveau reçoit des informations contradictoires avec la vue → <b>conflit sensoriel</b>, comme dans le <b>mal des transports / mal du simulateur / cybercinétose</b> en RV.</li></ul>`,
+k:["oreille interne","vestibule","verticalité","accélération + gravité","conflit sensoriel","cybercinétose"],
+m:{q:"Quel organe perçoit la verticalité ?",o:["Le vestibule de l'oreille interne","La rétine","Les fuseaux neuromusculaires du bras","Le cristallin"],a:0,e:"Le vestibule mesure l'accélération totale, dont la gravité."}},
+{y:2025,n:3,c:"proprio",q:"Tracking : qu'est-ce que le tracking en environnement virtuel ? Quel est le type de tracking utilisé pour un casque de RV comme celui utilisé en TD RV01 ?",
+a:"Définition (localisation 6 DDL en temps réel pour piloter le point de vue) puis le type précis du casque de TD.",
+r:`<ul><li><b>Tracking</b> : localisation en temps réel de la position (3 translations) et de l'orientation (3 rotations : lacet, roulis, tangage) de la tête, des mains ou d'objets, soit 6 DDL. Sert à mettre à jour la caméra virtuelle et les mains virtuelles pour que le monde réagisse aux mouvements.</li>
+<li><b>Casque de TD</b> (casque autonome type Meta Quest) : tracking <b>hybride</b> : <b>centrale inertielle</b> (gyroscope + accéléromètre, très rapide) + <b>tracking optique inside-out</b> (caméras du casque qui repèrent l'environnement, sans balise externe). Les contrôleurs sont suivis par les caméras du casque grâce à leurs LED infrarouges + leur IMU. Suivi des mains possible par caméras.</li>
+<li>Si le casque était un HTC Vive : optique <b>outside-in</b> à balises (Lighthouse) + IMU.</li></ul>`,
+k:["6 DDL","inside-out","IMU (gyroscope, accéléromètre)","optique","hybride","latence"],
+m:{q:"Un casque autonome qui se repère avec ses propres caméras utilise un tracking…",o:["Optique inside-out (+ IMU)","Électromagnétique","Mécanique","Acoustique"],a:0,e:"Inside-out = les capteurs sont sur le casque, pas dans la pièce."}},
+{y:2025,n:4,c:"inter",q:"Interaction 3D : un personnage virtuel veut cueillir une pomme dans un arbre. Pourquoi dans certains cas le personnage est-il bloqué et comment faut-il prévoir les collisions afin de lui permettre de cueillir la pomme ?",
+a:"Diagnostic (colliders trop englobants) + solution concrète d'implémentation (colliders simplifiés, layers, trigger, technique d'atteinte).",
+r:`<ul><li><b>Pourquoi bloqué</b> : l'arbre a un collider trop englobant (boîte englobante ou mesh collider du feuillage) : le personnage ou sa main entre en collision avec les branches avant d'atteindre la pomme ; la pomme peut aussi être hors de portée (limite de l'isomorphisme : longueur du bras).</li>
+<li><b>Prévoir les collisions</b> :
+<ul><li>Colliders simplifiés et ciblés : une capsule pour le tronc seulement, pas de collider bloquant sur le feuillage.</li>
+<li>Pomme avec son propre collider en <b>trigger</b> et une zone de saisie ; <b>layers</b> et matrice de collisions pour que la main ne soit pas bloquée par les branches.</li>
+<li>Détection main / pomme → saisie (la pomme devient enfant de la main, ou joint), puis Rigidbody activé pour qu'elle tombe si on la lâche.</li>
+<li>Si la pomme est trop haute : technique non isomorphe (Go-Go, rayon, canne à pêche) ou cinématique inverse du bras.</li></ul></li></ul>`,
+k:["boîte englobante","collider","trigger","layers","saisie","Go-Go / rayon"],
+m:{q:"Quelle solution évite que la main reste bloquée par le feuillage ?",o:["Ne pas mettre de collider bloquant sur le feuillage, utiliser des layers","Augmenter la masse de la pomme","Passer en illumination globale","Augmenter le LOD de l'arbre"],a:0,e:"On simplifie et on filtre les collisions : seule l'interaction utile est détectée."}},
+{y:2025,n:5,c:"nav",q:"Navigation 3D : qu'est-ce qu'une caméra virtuelle ? À quoi sert-elle ? Donnez deux exemples de contrôle de cette caméra virtuelle.",
+a:"Définition avec ses paramètres (focale, near/far), son rôle dans la navigation, puis deux contrôles nommés.",
+r:`<ul><li><b>Définition</b> : outil qui permet de <b>visualiser la scène 3D depuis un point de vue</b> ; comme une caméra réelle elle a une <b>focale</b>, une <b>profondeur de champ</b>, un plan <b>near</b> et un plan <b>far</b> qui délimitent ce qui est affiché.</li>
+<li><b>À quoi sert</b> : définir ce que voit l'utilisateur ; la déplacer revient à déplacer ses yeux, donc à <b>naviguer</b> et explorer.</li>
+<li><b>Contrôles</b> :
+<ul><li><b>Camera in hand / eyeball in hand</b> (Ware & Osborne 1990) : un tracker dans la main donne position et orientation de la caméra.</li>
+<li><b>Tracking de la tête</b> au casque : la caméra suit la tête (1re personne).</li>
+<li>Caméra attachée à un personnage (3e personne), au-dessus de la scène, ou trajectoire prédéfinie ; pilotage à la souris 3D ou au joystick (flying vehicle).</li></ul></li></ul>`,
+k:["point de vue","focale","near / far","camera in hand","1re / 3e personne","trajectoire prédéfinie"],
+m:{q:"Que se passe-t-il pour un objet placé au-delà du plan far ?",o:["Il n'est pas affiché","Il est affiché flou","Il est affiché en fil de fer","Il devient un billboard"],a:0,e:"Seule la zone entre near et far est visualisée."}},
+{y:2025,n:6,c:"model",q:"Modélisation 3D : comment représenter un objet 3D du point de vue volumique et du point de vue surfacique ?",
+a:"Deux familles, avec pour chacune plusieurs modèles nommés et expliqués en une ligne.",
+r:`<ul><li><b>Volumique</b> (l'objet comme combinaison ou décomposition de volumes) :
+<ul><li><b>CSG</b> : arbre de primitives (cube, cylindre, sphère) combinées par opérations booléennes (union, intersection, soustraction) et transformations.</li>
+<li><b>Voxels</b> : liste de petits cubes de même taille ; <b>octree</b> : subdivision récursive en 8 ; <b>cellules</b> ; <b>balayage</b> d'un contour le long d'une trajectoire.</li></ul></li>
+<li><b>Surfacique</b> (l'objet décrit par son enveloppe) :
+<ul><li><b>B-Rep</b> : sommets, arêtes, faces et leur topologie.</li>
+<li><b>Polygones maillés</b> (facettes triangulaires) : ce qu'affiche la carte graphique.</li>
+<li>Surfaces mathématiques : <b>Bézier</b>, <b>B-splines</b>, <b>NURBS</b>.</li></ul></li>
+<li>Comparaison : CSG précis et facile pour les booléens, coûteux à afficher ; B-Rep facile à visualiser, booléens compliqués.</li></ul>`,
+k:["CSG","voxel","octree","B-Rep","maillage","NURBS / Bézier"],
+m:{q:"Lequel est un modèle surfacique ?",o:["B-Rep","CSG","Voxels","Octree"],a:0,e:"B-Rep décrit la frontière ; les trois autres décrivent le volume."}},
+{y:2025,n:7,c:"nav",q:"Métaphore d'interaction 3D pour la navigation : citez deux méthodes ou métaphores d'interaction pour naviguer en environnement virtuel.",
+a:"Deux métaphores nommées, chacune expliquée (principe + intérêt). Rappeler la définition de « métaphore ».",
+r:`<p>Une <b>métaphore</b> transpose un objet ou concept réel en outil virtuel.</p>
+<ul><li><b>Pointage (direction pointée)</b> : l'utilisateur pointe la direction du déplacement avec la main ; le vecteur est normalisé et multiplié par une vitesse ; le regard reste libre.</li>
+<li><b>Flying vehicle / scene in hand / eyeball in hand</b> (Ware & Osborne) : la main pilote un véhicule volant, ou déplace la scène, ou tient l'œil.</li>
+<li><b>Marche</b> : réelle (dans la zone trackée) ou simulée (GaitMaster), la plus naturelle pour la manœuvre.</li>
+<li><b>Interfaces tangibles</b> : vélo, volant, skis, utilisables sans apprentissage.</li>
+<li>Autres : orientation du torse, téléportation, monde en miniature / minimap.</li></ul>`,
+k:["métaphore","pointage","flying vehicle","scene in hand","marche","téléportation"],
+m:{q:"Dans la navigation par pointage, que donne la direction pointée ?",o:["Le vecteur de déplacement, multiplié par une vitesse","L'orientation de la caméra uniquement","La couleur de la cible","La force du retour haptique"],a:0,e:"On sépare le regard de la direction de déplacement."}},
+{y:2025,n:8,c:"inter",q:"Métaphore d'interaction 3D pour la manipulation : quelle différence faites-vous entre une sélection d'objet virtuel avec la main de l'utilisateur et une sélection par rayon virtuel ? Nommez et détaillez chaque type de métaphore, et citez un exemple concret d'usage pour chacune.",
+a:"Nommer les deux métaphores égocentriques (main virtuelle / pointeur virtuel), les comparer (portée, précision, isomorphisme) et donner un usage pour chacune.",
+r:`<ul><li>Les deux sont des métaphores <b>égocentriques</b> (Poupyrev).</li>
+<li><b>Main virtuelle</b> : la main trackée est représentée dans l'EV ; on <b>touche et saisit</b> (grasp) l'objet par collision main / objet. <b>Isomorphe</b>, naturelle, précise pour manipuler, mais limitée à la portée du bras (variante non isomorphe : Go-Go, bras élastique). Usage : formation à l'assemblage ou à la maintenance, prendre un outil, un geste technique.</li>
+<li><b>Pointeur / rayon virtuel</b> (ray casting) : un rayon sort de la main, l'objet intersecté est sélectionné puis confirmé (bouton, son, couleur). <b>Non isomorphe</b>, atteint les objets <b>lointains</b>, peu fatigant, mais imprécis sur petites cibles et mauvais pour tourner l'objet. Usage : choisir une pièce dans une maquette numérique en revue de projet, menus 3D, désigner un point de téléportation.</li></ul>`,
+k:["égocentrique","main virtuelle / grasp","pointeur virtuel","isomorphe / non isomorphe","Go-Go","portée du bras"],
+m:{q:"Quelle technique est isomorphe ?",o:["Main virtuelle à l'échelle du bras réel","Rayon virtuel","Go-Go","Canne à pêche"],a:0,e:"Isomorphe = copie exacte du mouvement réel."}},
+{y:2025,n:9,c:"optim",q:"Collisions : vous avez manipulé un sabre virtuel pour couper une pastèque dans le CAVE. Décrivez le mécanisme permettant la découpe en six morceaux de pastèque.",
+a:"Un mécanisme étape par étape : tracking du sabre → détection de collision → remplacement / découpe du maillage → physique des morceaux → retours.",
+r:`<ul><li><b>Entrée</b> : le sabre est attaché au flystick tracké (optique dans le CAVE) ; il porte un collider fin (boîte ou capsule) le long de la lame.</li>
+<li><b>Détection</b> : la pastèque a un collider (sphère) ; à chaque frame, test d'intersection des volumes englobants ; l'événement de collision (trigger) est levé quand la lame entre. On peut exiger une vitesse minimale de la lame pour valider une « coupe ».</li>
+<li><b>Découpe</b> : deux approches :
+<ul><li><b>Pré-fracturée</b> : on remplace (désactive) la pastèque entière par un modèle déjà découpé en 6 morceaux, chacun avec son collider et son Rigidbody.</li>
+<li><b>Découpe dynamique</b> : plan de coupe défini par la position et la direction de la lame ; le maillage est séparé en deux ; on répète à chaque coup jusqu'à 6 morceaux.</li></ul></li>
+<li><b>Physique</b> : les morceaux deviennent dynamiques (gravité, impulsion dans le sens de la lame), collisions avec le sol.</li>
+<li><b>Retours</b> : son, particules de jus, vibration du flystick.</li></ul>`,
+k:["collider / trigger","boîtes englobantes","vitesse de la lame","modèle pré-fracturé","plan de coupe","Rigidbody"],
+m:{q:"La façon la plus simple d'obtenir 6 morceaux au moment de l'impact ?",o:["Remplacer la pastèque par un modèle pré-découpé en 6 morceaux dynamiques","Appliquer un LOD","Changer de shader","Passer la pastèque en billboard"],a:0,e:"On échange l'objet entier contre ses morceaux, chacun avec collider et Rigidbody."}},
+{y:2025,n:10,c:"humains",q:"Qu'appelle-t-on « embodiment » ou incarnation ? Comment rentre-t-on dans un corps virtuel ? Imaginez l'incarnation dans un rapace virtuel et décrivez les fonctions à développer pour cela avec un casque et des contrôleurs.",
+a:"Définition du cours (double perception, agency, Proteus), conditions de l'incarnation, puis une conception créative mais technique pour le rapace.",
+r:`<ul><li><b>Embodiment</b> : sentiment d'habiter un corps virtuel, semblable ou différent du sien, avec <b>double perception</b> simultanée du corps réel et du corps virtuel ; on le pilote (<b>agency</b>) et il peut changer le comportement (<b>effet Proteus</b>).</li>
+<li><b>Comment y entrer</b> : vue à la <b>1re personne</b> colocalisée ; mouvements du corps virtuel <b>synchrones</b> avec les mouvements réels (tracking, faible latence) ; voir son corps (regard vers le bas, miroir virtuel) ; stimulations visuo-tactiles synchrones.</li>
+<li><b>Rapace</b> <span class="hs">hors supports</span> :
+<ul><li>Casque → tête et regard de l'oiseau ; vue perçante (zoom quand on fixe une cible).</li>
+<li>Contrôleurs → ailes (mapping non isomorphe) : battre des bras = poussée ; incliner les bras = roulis et virage ; bras repliés = piqué ; bras tendus = vol plané.</li>
+<li>Modèle de vol <b>dynamique</b> (gravité, portance, vitesse) ; serres sur les gâchettes pour attraper une proie (détection de collision).</li>
+<li>Avatar d'oiseau visible (ailes dans le champ, ombre, miroir d'eau) ; son du vent, vibrations.</li>
+<li>Confort : limiter les accélérations, vignettage pour réduire la cybercinétose.</li></ul></li></ul>`,
+k:["double perception","agency","effet Proteus","1re personne","synchronisation visuo-motrice","mapping non isomorphe"],
+m:{q:"Selon l'effet Proteus…",o:["Notre comportement change selon l'apparence de notre avatar","Un avatar réaliste supprime la vallée de l'étrange","L'incarnation impose un casque","Les agents imitent toujours l'utilisateur"],a:0,e:"Yee & Bailenson 2007 : un avatar plus grand rend plus confiant, etc."}},
+{y:2025,n:11,c:"optim",q:"Cartes graphiques : comment peut-on accélérer les calculs graphiques pour du rendu temps réel ? Décrivez deux méthodes d'optimisation 3D permettant ces accélérations.",
+a:"Une partie matérielle (GPU, parallélisme, pipeline) et deux méthodes logicielles bien décrites.",
+r:`<ul><li><b>Accélérer</b> : exploiter la <b>carte graphique</b> (calcul parallèle, pipeline, shaders) en lui confiant ce qu'elle traite le mieux ; viser le frame rate et éviter les goulets d'étranglement ; alléger la mémoire.</li>
+<li><b>Méthode 1 : LOD</b> : plusieurs versions d'un objet selon la distance à la caméra ; on affiche peu de polygones au loin ; transitions par alpha blending ou morphing.</li>
+<li><b>Méthode 2 : billboards / imposteurs</b> : remplacer un objet lointain par un polygone texturé toujours face à la caméra (arbres, foule, skybox).</li>
+<li>Autres : simplification des maillages + bump mapping, mip mapping des textures, culling grâce au graphe de scène, cellules et portails, octree.</li></ul>`,
+k:["GPU","parallélisme","LOD","billboard / imposteur","mip mapping","culling"],
+m:{q:"Un billboard est…",o:["Un polygone texturé toujours orienté vers la caméra","Un maillage à haute résolution","Un modèle CSG","Un capteur de position"],a:0,e:"Il remplace un objet 3D lointain par une image."}},
+{y:2025,n:12,c:"proprio",q:"Perception : lorsque l'on décolle avec un simulateur de vol, la perception de l'angle entre sol et avion est différente de la valeur réelle de cet angle. Pourquoi ? Quel est le « capteur humain » responsable de cette perception d'angle ?",
+a:"Expliquer que le vestibule mesure l'accélération totale (mouvement + gravité) et ne sait pas séparer inclinaison et accélération.",
+r:`<ul><li><b>Capteur</b> : le <b>vestibule de l'oreille interne</b> (otolithes).</li>
+<li><b>Pourquoi l'angle perçu diffère</b> : le vestibule mesure l'<b>accélération totale</b> = accélération du mouvement + accélération terrestre. Au décollage, l'accélération vers l'avant s'ajoute à la gravité : la résultante est inclinée vers l'arrière, le cerveau l'interprète comme une inclinaison plus forte (on se sent plus cabré que l'avion ne l'est).</li>
+<li><b>En simulateur</b> : la cabine ne peut pas accélérer longtemps ; on l'<b>incline</b> (vérins) pour que la gravité donne l'illusion de l'accélération. L'angle ressenti ne correspond donc pas à l'angle affiché : c'est une illusion volontaire, qui peut aussi créer un conflit visuo-vestibulaire.</li></ul>`,
+k:["vestibule","otolithes","accélération totale","gravité","illusion","inclinaison de la cabine"],
+m:{q:"Pourquoi incline-t-on la cabine d'un simulateur au décollage ?",o:["Pour que la gravité simule une accélération vers l'avant","Pour améliorer l'affichage stéréo","Pour réduire la latence du tracking","Pour économiser l'énergie des vérins"],a:0,e:"Le vestibule ne distingue pas inclinaison et accélération linéaire."}},
+{y:2025,n:13,c:"proprio",q:"Tracking : il est parfois difficile de bien retranscrire les mouvements humains avec des contrôleurs. Quels sont les systèmes de tracking de mouvement que vous connaissez ? Quelles sont les limites de ces systèmes ?",
+a:"Liste des familles de trackers (corps et doigts) avec leurs limites respectives ; reprendre les critères du cours.",
+r:`<ul><li><b>Mécanique</b> (bras articulé, exosquelette) : précis, faible latence ; encombrant, volume limité.</li>
+<li><b>Électromagnétique</b> (Polhemus, Flock of Birds, Razer Hydra) : pas d'occlusion ; interférences avec le métal, latence, petit volume.</li>
+<li><b>Acoustique</b> (ultrasons) : sensible au bruit et aux occlusions.</li>
+<li><b>Optique</b> à marqueurs IR (Optitrack, ART) : très précis ; occlusions, coût. Sans marqueur (Kinect, Leap Motion) : non intrusif ; petit espace, précision faible.</li>
+<li><b>Inertiel</b> (gyroscope + accéléromètre) : pas d'occlusion ; dérive.</li>
+<li><b>Doigts</b> : gants à capteurs de courbure ou fibres optiques (5DT), caméras de profondeur.</li>
+<li><b>Limites communes</b> : précision et exactitude, latence, intrusivité des capteurs, encombrement, conditions (éclairage, température), calibration ; les contrôleurs ne captent que les mains : le reste du corps est estimé (cinématique inverse).</li></ul>`,
+k:["mécanique","électromagnétique","optique","inertiel","occlusion / dérive / interférences","intrusivité"],
+m:{q:"Quel système souffre de dérive dans le temps ?",o:["Inertiel (accéléromètre intégré)","Optique à marqueurs","Mécanique","Électromagnétique"],a:0,e:"Intégrer deux fois l'accélération accumule les erreurs."}},
+{y:2025,n:14,c:"humains",q:"Agents et avatars : quelle est la différence entre agent virtuel et avatar ? Qu'est-ce qu'un ECA ou « embodied conversational agent » ? Donnez des exemples d'application, et leurs limites.",
+a:"Distinction pilotage / autonomie, définition de l'ECA (canaux de communication), exemples nommés, limites.",
+r:`<ul><li><b>Avatar</b> : représentation de l'utilisateur dans l'EV, piloté par lui. <b>Agent</b> : entité autonome dont le comportement est calculé par le système.</li>
+<li><b>ECA / ACA</b> : agent conversationnel animé <b>incarné</b> dans un corps virtuel ; il dialogue et communique aussi de façon non verbale : expressions faciales, regard, gestes, postures, émotions (Catherine Pelachaud, ISIR ; modèle d'émotions FAtiMA).</li>
+<li><b>Applications</b> : formation à l'entretien ou au management (Manzalab pour Accenture), accueil et assistance, santé, toucher social (projet SocialTouch), humain virtuel réaliste (Samsung).</li>
+<li><b>Limites</b> : vallée de l'étrange, crédibilité et compréhension du langage limitées, coût, cybersécurité (on révèle plus facilement des informations à un agent), questions éthiques.</li></ul>`,
+k:["avatar piloté","agent autonome","ECA / ACA","communication non verbale","émotions","vallée de l'étrange"],
+m:{q:"Un ECA se distingue d'un chatbot par…",o:["Son corps virtuel qui communique aussi de façon non verbale","L'absence de dialogue","Son tracking optique","Le fait qu'il soit piloté par l'utilisateur"],a:0,e:"Embodied = incarné : expressions, gestes, postures."}},
+{y:2025,n:15,c:"rendu",q:"Image de synthèse : comment représenter la lumière en environnement virtuel ? Comparer les avantages et inconvénients des modèles locaux et modèles globaux.",
+a:"Partir de la lumière (BRDF, simplifications), détailler local (ambiant, diffus, spéculaire, ombrage) et global (ray tracing, radiosité), puis un tableau comparatif.",
+r:`<ul><li><b>Représenter la lumière</b> : on ne peut pas suivre tous les photons ; on modélise sources (ponctuelles, ambiante) et matériaux (BRDF), avec des simplifications.</li>
+<li><b>Local</b> : ambiant + diffus (Lambert) + spéculaire (Phong), ombrage flat / Gouraud / Phong. <b>+</b> rapide, temps réel, simple. <b>−</b> pas d'interactions entre objets : pas d'ombres portées, pas de reflets ni de réfraction, rendu moins réaliste.</li>
+<li><b>Global</b> : <b>lancer de rayons</b> (rayons réfléchis, réfractés, d'ombre ; objets spéculaires) et <b>radiosité</b> (échanges d'énergie entre surfaces diffuses, indépendante du point de vue). <b>+</b> réalisme, ombres, reflets, inter-réflexions, conservation de l'énergie. <b>−</b> coût de calcul et mémoire ; le lancer de rayons dépend du point de vue, la radiosité ne gère que le diffus.</li>
+<li>En RV temps réel : local pour les objets dynamiques + éclairage global <b>pré-calculé</b> (lightmaps) pour le décor statique.</li></ul>`,
+k:["BRDF","ambiant / diffus / spéculaire","Gouraud / Phong","lancer de rayons","radiosité","temps réel vs réalisme"],
+m:{q:"Quel modèle global est indépendant du point de vue ?",o:["Radiosité","Lancer de rayons","Ombrage de Phong","Flat shading"],a:0,e:"La radiosité calcule les échanges entre surfaces une fois, puis on rend n'importe quel point de vue."}},
+{y:2025,n:16,c:"projet",q:"OBLIGATOIRE. Dans votre projet RV01, pouvez-vous détailler l'interaction la plus complexe et comment vous l'avez implémentée ? Quelles sont les fonctions utilisées dans le ou les scripts qui permettent d'obtenir cette interaction ?",
+a:"Question personnelle : on attend une décomposition précise (briques), les composants Unity et les noms de fonctions réels. À préparer avant l'épreuve.",
+r:`<p>Trame à remplir avec ton projet :</p>
+<ul><li><b>L'interaction</b> en une phrase (ex. « saisir un outil et le fixer sur une pièce »).</li>
+<li><b>Décomposition en briques</b> : sélection (rayon ou main) → saisie → déplacement / rotation → condition de validation → retour sensoriel.</li>
+<li><b>Composants</b> : Collider, Rigidbody, XR Grab Interactable / XR Ray Interactor, Animator…</li>
+<li><b>Fonctions</b> : <code>OnTriggerEnter</code> / <code>OnCollisionEnter</code> pour détecter ; <code>Physics.Raycast</code> pour pointer ; <code>transform.SetParent</code> ou un joint pour attacher ; <code>Rigidbody.AddForce</code> pour lancer ; événements <code>selectEntered</code> / <code>selectExited</code> ; <code>Instantiate</code> / <code>Destroy</code> ; <code>SendHapticImpulse</code> pour vibrer ; <code>Update</code> vs <code>FixedUpdate</code>.</li>
+<li><b>Difficulté et solution</b> (ex. objets qui traversent la table → colliders + Rigidbody en mode continu).</li></ul>`,
+k:["briques d'interaction","collider / trigger","Raycast","SetParent","AddForce","retour haptique"],
+m:{q:"Quelle fonction Unity détecte l'entrée d'un objet dans une zone trigger ?",o:["OnTriggerEnter","Instantiate","SetParent","LateUpdate"],a:0,e:"OnTriggerEnter(Collider other) est appelé à l'entrée dans un collider marqué Is Trigger."}},
+{y:2025,n:17,c:"proprio",q:"Haptique : quelles sont les applications des dispositifs haptiques ? À quoi peut servir le retour vibrotactile ?",
+a:"Liste d'applications avec dispositifs nommés, puis rôles concrets de la vibration.",
+r:`<ul><li><b>Applications</b> : simulateurs chirurgicaux (sentir la résistance des tissus) ; assemblage, maintenance et prototypage industriel (bras Virtuose de Haption, Scale 1) ; téléopération et robotique ; visualisation scientifique (forces moléculaires, Grope de Brooks) ; rééducation ; jeux ; toucher social avec agents (SocialTouch).</li>
+<li><b>Retour vibrotactile</b> (vibreurs, voice coils, contrôleurs) :
+<ul><li>Confirmer une action : sélection, saisie, validation, bouton virtuel.</li>
+<li>Signaler un contact ou une collision (main qui touche un mur, sabre qui frappe).</li>
+<li>Restituer des textures et matières par micro-vibrations (gant CyberTouch : eau, bois, acier).</li>
+<li>Alerter ou guider ; augmenter l'immersion et la présence ; illusions haptiques combinées au son (projet MATCH).</li></ul></li>
+<li>Limite : la vibration ne bloque pas le mouvement (ce n'est pas un retour d'effort).</li></ul>`,
+k:["retour d'effort","tactile / vibrotactile","Virtuose","CyberTouch","confirmation","texture"],
+m:{q:"Ce que le vibrotactile ne peut PAS faire :",o:["Empêcher physiquement la main de traverser un objet","Confirmer une sélection","Signaler une collision","Évoquer une texture"],a:0,e:"Bloquer le mouvement demande un retour d'effort (kinesthésique)."}},
+{y:2025,n:18,c:"moteur",q:"Moteur 3D : qu'est-ce qu'un moteur 3D ? Définissez le rôle du graphe de scène.",
+a:"Définition (intermédiaire objets/scène vs librairie graphique), fonctions du moteur, puis rôle du graphe.",
+r:`<ul><li><b>Moteur 3D</b> : couche logicielle intermédiaire entre le développeur et les librairies graphiques bas niveau (OpenGL, DirectX) : la librairie manipule des points et des polygones, le moteur manipule des <b>objets et une scène</b>. Il gère la scène (scene manager), le rendu, l'éclairage, la physique et les collisions, l'animation, l'IA, le son, la boucle temps réel. Exemples : Unity, Unreal. Il ne modélise pas : on importe depuis un modeleur.</li>
+<li><b>Graphe de scène</b> : <b>organise</b> tous les éléments en une <b>hiérarchie de nœuds</b> (géométrie, lumières, transformations). Rôles : propager les transformations du parent aux enfants (repères), permettre l'<b>instanciation</b>, structurer la scène spatialement pour <b>optimiser</b> le rendu (culling) et la navigation, faciliter l'interaction et la sauvegarde.</li></ul>`,
+k:["intermédiaire OpenGL / DirectX","objets et scène","scene manager","hiérarchie de nœuds","repères parent / enfant","instanciation"],
+m:{q:"Quelle est la différence entre une librairie graphique et un moteur 3D ?",o:["La librairie gère des polygones, le moteur gère des objets et une scène","La librairie fait la physique","Le moteur ne fait pas de rendu","Il n'y en a aucune"],a:0,e:"OpenGL / DirectX = bas niveau ; Unity / Unreal = objets, scène, physique…"}},
+{y:2025,n:19,c:"moteur",q:"Cinématique et dynamique : comment lancer un ballon virtuel dans un environnement virtuel ? Quelles sont les méthodes utilisées pour faire varier la trajectoire du ballon ?",
+a:"Opposer les deux approches du cours (cinématique vs dynamique) appliquées au lancer, puis les paramètres qui modifient la trajectoire.",
+r:`<ul><li><b>Cinématique</b> : on décrit explicitement la trajectoire en fonction du temps : keyframes, courbe (Bézier) ou équation de parabole x(t), y(t). Grand contrôle, peu de réalisme, ne réagit pas aux obstacles imprévus.</li>
+<li><b>Dynamique</b> : le ballon a un Rigidbody (masse, frottement de l'air, rebond via un matériau physique) ; au lâcher on lui donne une <b>vitesse initiale</b> ou une <b>impulsion</b> (<code>AddForce</code>), souvent la vitesse du contrôleur au moment du lâcher ; le moteur physique intègre la 2e loi de Newton à chaque pas de temps. Réaliste, moins contrôlable.</li>
+<li><b>Faire varier la trajectoire</b> : angle et norme de la vitesse initiale ; masse ; gravité ; frottement (drag) ; forces additionnelles (vent, effet de rotation / Magnus) ; coefficient de rebond ; en cinématique, modifier les points de contrôle de la courbe.</li></ul>`,
+k:["cinématique : trajectoire explicite","dynamique : forces","Rigidbody","vitesse initiale / impulsion","gravité, frottement","2e loi de Newton"],
+m:{q:"En dynamique, le mouvement du ballon est…",o:["Calculé à partir des forces et des propriétés physiques","Décrit à l'avance par des keyframes","Toujours une ligne droite","Indépendant de la masse"],a:0,e:"Cinématique = trajectoire décrite ; dynamique = trajectoire déduite des forces."}},
+{y:2025,n:20,c:"humains",q:"Personnages virtuels : quelles sont les méthodes permettant de représenter une foule en environnement virtuel ? Comment ces personnages peuvent-ils former une file d'attente ?",
+a:"Deux volets : comportement (règles locales, navigation) et affichage (instanciation, LOD) ; puis un algorithme de file d'attente.",
+r:`<p><span class="hs">hors supports</span></p>
+<ul><li><b>Comportement</b> :
+<ul><li>Règles locales de <b>Reynolds</b> (boids) : séparation, alignement, cohésion → comportement émergent.</li>
+<li><b>Steering behaviors</b> : chercher une cible, éviter les obstacles et les autres agents, suivre un leader.</li>
+<li>Navigation globale : <b>navmesh</b> + pathfinding (A*) ; modèles de flux ou de forces sociales pour les grandes foules.</li></ul></li>
+<li><b>Affichage</b> : <b>instanciation</b> d'un même modèle avec variations (couleurs, tailles, animations décalées) ; <b>LOD</b> et <b>imposteurs / billboards</b> pour les personnages lointains.</li>
+<li><b>File d'attente</b> : un point de tête de file ; chaque agent cherche la dernière place (ou suit l'agent devant lui = <b>leader following</b>) ; il freine (arrival) quand la distance à celui de devant passe sous un seuil et repart quand elle augmente ; machine à états marcher → attendre → avancer → être servi ; détection de collision pour ne pas se chevaucher.</li></ul>`,
+k:["boids de Reynolds","steering","navmesh / A*","instanciation","LOD / imposteurs","leader following"],
+m:{q:"Les trois règles de Reynolds pour une foule sont…",o:["Séparation, alignement, cohésion","Sélection, rotation, translation","Ambiant, diffus, spéculaire","Convergence, accommodation, parallaxe"],a:0,e:"Boids (1987) : chaque agent suit ces règles locales."}}
+];
+
+const $=s=>document.querySelector(s);
+let st={};try{st=JSON.parse(localStorage.getItem("ai38-rev")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("ai38-rev",JSON.stringify(st))}catch(e){}};
+const id=q=>q.y+"-"+q.n;
+
+/* carte des thèmes */
+const keys=Object.keys(CH);
+const cnt=keys.map(k=>({k,a:Q.filter(q=>q.c==k&&q.y==2017).length,b:Q.filter(q=>q.c==k&&q.y==2025).length})).sort((x,y)=>(y.a+y.b)-(x.a+x.b));
+const max=Math.max(...cnt.map(c=>c.a+c.b));
+$("#map").innerHTML=cnt.map(c=>`<div class="row" tabindex="0" data-k="${c.k}"><span class="lab">${CH[c.k].t}</span><span class="bar"><i class="b17" style="width:${c.a/max*100}%"></i><i class="b25" style="width:${c.b/max*100}%"></i></span><span class="n">${c.a+c.b}</span></div>`).join("");
+
+/* thèmes récurrents */
+const rec=[
+["Usages de la RV dans le transport","Q1","Q1","Tombé deux fois sur deux : préparer 2 exemples complets (système, avantages, limites)."],
+["Sélection : rayon vs main","Q2","Q4, Q8","Savoir définir ray casting, main virtuelle, isomorphisme, et leurs limites."],
+["Tracking","Q5","Q3, Q13","Tableau des technologies + le type du casque de TD."],
+["Haptique","Q4","Q17","Tactile vs kinesthésique, boucle sensori-motrice, applications."],
+["Graphe de scène / moteur 3D","Q9","Q18, Q19","Définition, hiérarchie, cinématique vs dynamique."],
+["Optimisation / GPU","Q6, Q9","Q11","LOD, billboards, ce que fait la carte graphique."],
+["Illumination locale vs globale","Q7","Q15","Ambiant, diffus, spéculaire ; ray tracing vs radiosité."],
+["Personnages virtuels","Q10 (PVA)","Q10, Q14, Q20","Avatar vs agent, ECA, embodiment, foules."],
+["Projet","Q8","Q16 obligatoire","À préparer par écrit avant l'examen."],
+["Oreille interne / perception","—","Q2, Q12","Nouveau en 2025 : vestibule, accélération + gravité."]];
+$("#rec").innerHTML=rec.map(r=>`<tr><td><b>${r[0]}</b></td><td class="y17">${r[1]}</td><td class="y25">${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+
+/* fiches */
+$("#toc").innerHTML=keys.map(k=>`<button class="chip" data-go="f-${k}">${CH[k].t}</button>`).join("");
+$("#fiches").innerHTML=keys.map(k=>{const qs=Q.filter(q=>q.c==k);
+return `<article class="fiche box" id="f-${k}"><h3>${CH[k].t}</h3><div class="src">Source : ${CH[k].s} · Tombé en : ${qs.map(q=>`<button class="link" data-q="${id(q)}">${q.y} Q${q.n}</button>`).join(", ")}</div>${F[k]}</article>`}).join("");
+
+/* onglets */
+const tabs=[...document.querySelectorAll("nav button")];
+function show(t){tabs.forEach(b=>b.setAttribute("aria-selected",b.dataset.t==t));["analyse","cours","quiz","qcm"].forEach(s=>$("#"+s).hidden=s!=t)}
+tabs.forEach(b=>b.onclick=()=>{show(b.dataset.t);window.scrollTo({top:$("nav").offsetTop})});
+function goF(k){show("cours");setTimeout(()=>document.getElementById("f-"+k).scrollIntoView({behavior:"smooth"}),30)}
+document.querySelectorAll(".row").forEach(r=>{r.onclick=()=>goF(r.dataset.k);r.onkeydown=e=>{if(e.key=="Enter")goF(r.dataset.k)}});
+$("#toc").onclick=e=>{const b=e.target.closest("[data-go]");if(b)document.getElementById(b.dataset.go).scrollIntoView({behavior:"smooth"})};
+$("#fiches").onclick=e=>{const b=e.target.closest("[data-q]");if(!b)return;$("#fy").value="";$("#fc").value="";$("#fs").value="";render();show("quiz");setTimeout(()=>{const c=document.getElementById("q"+b.dataset.q);c.scrollIntoView({behavior:"smooth"});},30)};
+
+/* quiz annales */
+$("#fc").innerHTML=`<option value="">Tous les chapitres</option>`+keys.map(k=>`<option value="${k}">${CH[k].t}</option>`).join("");
+let order=Q.map((q,i)=>i);
+function prog(){const ok=Q.filter(q=>st[id(q)]=="ok").length,ko=Q.filter(q=>st[id(q)]=="ko").length;
+$("#prog").innerHTML=`<span><b>${ok}</b> maîtrisées</span><span><b>${ko}</b> à revoir</span><span><b>${30-ok-ko}</b> à faire</span>`}
+function card(q){const s=st[id(q)]||"";return `<div class="q ${s}" id="q${id(q)}">
+<div class="qh"><b class="${q.y==2017?"y17":"y25"}">${q.y} · Q${q.n}</b><span>${CH[q.c].t}</span><button class="link" data-f="${q.c}">fiche</button></div>
+<p class="qt">${q.q}</p>
+<textarea aria-label="Ta réponse" placeholder="Rédige ta réponse ici, comme à l'examen…" data-d="${id(q)}">${(st["t"+id(q)]||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea>
+<div class="btns"><button class="bt" data-r="${id(q)}">Voir le corrigé</button></div>
+<div class="cor" hidden><div class="att"><b>Ce qui est demandé : </b>${q.a}</div>${q.r}
+<h4>Mots-clés à placer</h4><div class="kw">${q.k.map(w=>`<span>${w}</span>`).join("")}</div>
+<div class="btns"><button class="bt g" data-s="ok">Je maîtrise</button><button class="bt r" data-s="ko">À revoir</button></div></div></div>`}
+function render(){const y=$("#fy").value,c=$("#fc").value,s=$("#fs").value;
+const list=order.map(i=>Q[i]).filter(q=>(!y||q.y==y)&&(!c||q.c==c)&&(!s||(s=="todo"?!st[id(q)]:st[id(q)]==s)));
+$("#qs").innerHTML=list.length?list.map(card).join(""):`<p class="note">Aucune question ne correspond à ces filtres.</p>`;prog()}
+["#fy","#fc","#fs"].forEach(x=>$(x).onchange=render);
+$("#shuf").onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}render()};
+$("#qs").addEventListener("click",e=>{const t=e.target;
+if(t.dataset.f){goF(t.dataset.f);return}
+if(t.dataset.r){const c=t.closest(".q").querySelector(".cor");c.hidden=!c.hidden;t.textContent=c.hidden?"Voir le corrigé":"Masquer le corrigé";return}
+if(t.dataset.s){const q=t.closest(".q"),k=q.id.slice(1);st[k]=t.dataset.s;save();q.classList.remove("ok","ko");q.classList.add(t.dataset.s);prog()}});
+$("#qs").addEventListener("input",e=>{const d=e.target.dataset.d;if(d){st["t"+d]=e.target.value;save()}});
+render();
+
+/* QCM flash */
+let ans={};
+function mc(){let good=0,done=0;
+$("#mc").innerHTML=Q.map((q,i)=>{const a=ans[i];if(a!==undefined){done++;if(a==q.m.a)good++}
+return `<div class="q"><div class="qh"><b class="${q.y==2017?"y17":"y25"}">${q.y} · Q${q.n}</b><span>${CH[q.c].t}</span></div><p class="qt">${q.m.q}</p>
+<div class="opts">${q.m.o.map((o,j)=>`<button class="opt ${a!==undefined?(j==q.m.a?"good":(j==a?"bad":"")):""}" data-i="${i}" data-j="${j}" ${a!==undefined?"disabled":""}>${o}</button>`).join("")}</div>
+${a!==undefined?`<p class="ex"><b>${a==q.m.a?"Exact.":"Non."}</b> ${q.m.e}</p>`:""}</div>`}).join("");
+$("#sc").textContent=good+" / "+done;$("#scn").textContent=done==30?"score final":"bonnes réponses sur "+done+" répondues"}
+/* mélange stable des options */
+Q.forEach(q=>{const idx=q.m.o.map((o,i)=>i);for(let i=idx.length-1;i>0;i--){const j=(q.n*7+q.y+i*3)%(i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}q.m.o=idx.map(i=>q.m.o[i]);q.m.a=idx.indexOf(q.m.a)});
+$("#mc").onclick=e=>{const b=e.target.closest(".opt");if(!b||b.disabled)return;ans[b.dataset.i]=+b.dataset.j;const y=window.scrollY;mc();window.scrollTo(0,y)};
+$("#rq").onclick=()=>{ans={};mc()};
+mc();
+}
+</script>
+</body>
+</html>

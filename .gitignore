@@ -1,0 +1,14 @@
+# Sauvegardes exportées depuis la page (données perso, à garder hors du dépôt)
+hub-sauvegarde*.json
+# Réglages locaux de Claude Code
+.claude/
+# Fichiers système / éditeur
+.vscode/
+*~
+.directory
+# Sites et sections enregistrés par le serveur local
+data/
+# Python
+__pycache__/
+.vercel
+.env*

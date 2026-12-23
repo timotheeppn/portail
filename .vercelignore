@@ -1,0 +1,3 @@
+# Seul le site (hub/) est envoyé à Vercel : jamais data/ (liste perso) ni .env*
+/*
+!/hub
