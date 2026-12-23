@@ -40,7 +40,8 @@ La démo est en ligne : **[portail-tmt.vercel.app](https://portail-tmt.vercel.ap
 
 - tes modifications restent dans ton navigateur ;
 - l'onglet Révision montre quelques fiches d'exemple, et leur progression n'est gardée que le temps de la visite ;
-- l'onglet Perso montre des **projets factices** et une fiche « Comment ça marche » ; le crayon des onglets demande un serveur.
+- l'onglet Perso montre des **projets factices** et une fiche « Comment ça marche » ;
+- le crayon marche aussi dans Révision et Perso : essaie de créer un groupe ou de déplacer une fiche (tout revient au rechargement).
 
 ## L'installer chez soi
 
