@@ -27,6 +27,8 @@
 - **Tes sites en grille d'icônes**, comme un écran d'accueil : le logo en grand, le nom dessous, rangés en cartes par section. Recherche instantanée : Entrée ouvre le premier résultat, Échap efface.
 - **Un mode édition** (le crayon) pour ajouter, modifier, déplacer ou supprimer sites et sections. Tu peux aussi glisser un lien depuis la barre d'adresse sur une section.
 - **Un onglet Révision** : tes fiches de révision (des pages HTML, par exemple des artefacts Claude) rangées par semestre et par matière, ouvertes en plein écran. Chaque fiche tourne dans un cadre isolé, et sa progression est gardée sur ton serveur : tu la retrouves sur ton PC, ta tablette et ton téléphone.
+- **Un onglet Perso** : tes autres documents écrits avec Claude (plans de projets, notes sur ton ordinateur…), gardés en copie sur ton serveur et **tenus à jour par leurs artefacts** (voir plus bas).
+- **Un crayon dans Révision et Perso** : ajouter un artefact ou un lien, créer des groupes, renommer, déplacer d'un groupe à l'autre, supprimer (vers une corbeille, rien n'est effacé pour de bon).
 - **Quatre thèmes** : Rose (dégradé façon fond d'écran, le thème de base), Lavande (clair), Ambre (sombre) et Automatique (Lavande le jour, Ambre la nuit).
 - **Des gestes pour changer d'onglet** : glisser au doigt sur téléphone et tablette, ou glisser à deux doigts sur le pavé tactile. Le geste « retour » du navigateur, lancé depuis le bord de l'écran, est laissé tranquille.
 - **Installable** comme une app sur iPhone et iPad (« Sur l'écran d'accueil »), et comme une icône dans le dock d'Ubuntu.
@@ -37,7 +39,8 @@
 La démo est en ligne : **[portail-tmt.vercel.app](https://portail-tmt.vercel.app)**. C'est la version « sans serveur » :
 
 - tes modifications restent dans ton navigateur ;
-- l'onglet Révision montre quelques fiches d'exemple, et leur progression n'est gardée que le temps de la visite.
+- l'onglet Révision montre quelques fiches d'exemple, et leur progression n'est gardée que le temps de la visite ;
+- l'onglet Perso montre des **projets factices** et une fiche « Comment ça marche » ; le crayon des onglets demande un serveur.
 
 ## L'installer chez soi
 
@@ -135,6 +138,17 @@ Le titre et le résumé de la fiche sont lus dans la page elle-même (`<title>` 
 
 Sur un site sans serveur (comme la démo), `scripts/vitrine-demo.py` copie les fiches de ton choix dans `hub/demo/`.
 
+## L'onglet Perso : des copies tenues à jour par tes artefacts
+
+Le Portail **ne dépend pas de claude.ai** pour afficher tes documents : il en garde sa propre copie, sur ton serveur. Les artefacts Claude ne sont pas le support, ils sont la **source vivante** : quand un artefact évolue (tu le modifies, ou Claude le met à jour pendant une conversation), la copie du Portail suit.
+
+1. **Ajouter** : le crayon de l'onglet, « + Ajouter », le lien de l'artefact, « Copie ». La tuile affiche « Copie à venir » en attendant.
+2. **Comparer et copier** : une tâche planifiée de Claude sur ton ordinateur (Claude Code ou l'app de bureau, qui ont accès à tes artefacts) lance `scripts/maj-perso.py liste`, compare les dates avec la liste de tes artefacts, et ne télécharge que ce qui a changé. Une page HTML est reprise telle quelle ; un document Docs est exporté en Word (`scripts/exports-docs.py`) puis converti en page (`scripts/ranger-artefact.py`).
+3. **Ranger** : `scripts/maj-perso.py ranger <id> <fichier> --maj <date>` envoie la copie au serveur (`PUT /api/copie`), qui la range là où tu l'as mise. Renommée ou déplacée avec le crayon, elle continue d'être mise à jour.
+4. **Lire** : chaque tuile affiche la date de sa copie, et le bouton « Original ↗ » du lecteur ouvre l'artefact.
+
+La liste des artefacts suivis (`data/catalogue.json`) est tenue par le serveur. Si claude.ai ou ton ordinateur est indisponible, rien ne disparaît : seule la mise à jour attend.
+
 ## Personnaliser
 
 - **La liste de départ** est dans `hub/sites.js`. Une fois que tu as modifié quelque chose avec le crayon, c'est ta version enregistrée qui s'affiche.
@@ -164,7 +178,7 @@ Aucun paquet à installer : les tests utilisent le testeur intégré de Node et 
 ```text
 hub/        le site (c'est ce dossier qui est publié sur Vercel)
 server/     hub_server.py (serveur) et hub-store.js (progression des fiches)
-scripts/    lanceur, installeur Ubuntu, import de fiches, démo
+scripts/    lanceur, installeur Ubuntu, import de fiches, copies d'artefacts (maj-perso.py), démo
 tests/      tests automatiques
 docs/       captures et notes de design
 data/       tes données : jamais dans Git
