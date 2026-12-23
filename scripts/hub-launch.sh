@@ -58,8 +58,12 @@ start_server() {
 }
 
 
+# Navigateur par défaut : celui choisi (clic droit sur l'icône), sinon Brave
+# s'il est installé (fenêtre « app » sans barre d'adresse), sinon Firefox.
 default_browser() {
-  if [[ -f "$CONF" ]]; then cat "$CONF"; else echo "brave"; fi
+  if [[ -f "$CONF" ]]; then cat "$CONF"
+  elif command -v brave-browser >/dev/null 2>&1; then echo "brave"
+  else echo "firefox"; fi
 }
 
 open_with() {
