@@ -94,13 +94,13 @@ main { max-width: 1760px; margin: 0 auto;
 /* Sections = cartes, rangées en lignes nettes : les cartes d'une même
    rangée ont la même hauteur. Une grosse section (.large, plus de 8 sites)
    prend deux cartes de large ; « dense » bouche les trous avec les petites. */
-#sections, #revision { display: grid; gap: 16px; align-items: stretch; grid-auto-flow: row dense;
+#sections, .espace { display: grid; gap: 16px; align-items: stretch; grid-auto-flow: row dense;
                        grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
-#sections > section, #revision > section {
+#sections > section, .espace > section {
   margin: 0; padding: 14px 14px 10px; border-radius: 20px; border: 1px solid var(--border);
   background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
 @media (min-width: 900px) { #sections > section.large { grid-column: span 2; } }
-#revision > .semtitle { grid-column: 1 / -1; }
+.espace > .semtitle { grid-column: 1 / -1; }
 /* Titre lu par les lecteurs d'écran, invisible à l'écran. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -232,33 +232,32 @@ dialog.info { width: min(520px, calc(100vw - 32px)); }
 .info li { margin-bottom: 4px; }
 .info .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 
-/* ---------- 7. Onglet Révision (app.js §11) ----------------------------
- * body[data-view="revision"] : on montre #revision et on cache les sites.
- * body.has-revision : le serveur a des fiches, les onglets apparaissent.
+/* ---------- 7. Onglets Révision et Perso (app.js §11) ------------------
+ * .espace : le panneau d'un onglet de fiches (#revision, #perso).
+ * body[data-view="revision" | "perso"] : on montre ce panneau, on cache les sites.
+ * body.has-tabs : le serveur a des fiches, les onglets apparaissent.
  * Onglets en pilule, comme les sélecteurs de Jarvis.
  */
 .tabs { display: none; flex: none; gap: 4px; padding: 3px; border-radius: 999px;
         border: 1px solid var(--border); background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
-body.has-revision .tabs { display: flex; }
+body.has-tabs .tabs { display: flex; }
 .tab { min-height: 44px; padding: 0 20px; border: none; border-radius: 999px; background: none;
        color: var(--muted); font-weight: 600; transition: background-color .15s, color .15s; }
 .tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
-#revision { display: none; }
-body[data-view="revision"] #revision { display: grid; }
-body[data-view="revision"] #sections,
-body[data-view="revision"] #editBtn,
-body[data-view="revision"] .toolbar { display: none !important; }
+.espace { display: none; }
+body[data-view="revision"] #revision, body[data-view="perso"] #perso { display: grid; }
+body:is([data-view="revision"], [data-view="perso"]) :is(#sections, #editBtn, .toolbar) { display: none !important; }
 .semtitle { font-size: 24px; font-weight: 650; letter-spacing: -.02em; margin: 8px 0 0; }
 /* Fiches : en lignes dans la carte de l'UE (les titres sont longs),
    code de l'UE dans la pastille. Une fiche seule prend toute la largeur. */
-#revision { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); grid-auto-flow: row; } /* l'ordre compte : Reprendre, puis le semestre */
-#revision .grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px; }
-#revision .tile { flex-direction: row; align-items: center; gap: 14px; padding: 8px; text-align: left; border-radius: 12px; }
-@media (hover: hover) { #revision .tile:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
-#revision .ico { width: 44px; height: 44px; border-radius: 12px; font: 600 11px "Geist Mono", ui-monospace, monospace; }
-#revision .name { font-size: 15px; font-weight: 600; }
-#revision .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#revision > .resume { border-color: var(--accent); }
+.espace { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); grid-auto-flow: row; } /* l'ordre compte : Reprendre, puis le semestre */
+.espace .grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px; }
+.espace .tile { flex-direction: row; align-items: center; gap: 14px; padding: 8px; text-align: left; border-radius: 12px; }
+@media (hover: hover) { .espace .tile:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.espace .ico { width: 44px; height: 44px; border-radius: 12px; font: 600 11px "Geist Mono", ui-monospace, monospace; }
+.espace .name { font-size: 15px; font-weight: 600; }
+.espace .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.espace > .resume { border-color: var(--accent); }
 
 /* Glisser au doigt entre les onglets (app.js §11) : le navigateur garde le
    défilement vertical et le zoom, la page garde le glissé horizontal. */
@@ -279,6 +278,7 @@ body.viewing { overflow: hidden; }   /* la page derrière ne défile pas */
            border-bottom: 1px solid var(--border); background: var(--bg); }
 .viewbar .btn { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap;
                 color: inherit; text-decoration: none; }
+#viewSource[hidden] { display: none; }
 #viewTitle { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ficheFrame { flex: 1; width: 100%; border: 0; background: #fff; }
 
@@ -287,7 +287,7 @@ body.viewing { overflow: hidden; }   /* la page derrière ne défile pas */
   #viewTab { display: none; }        /* la place va au titre */
   .grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 2px; }
   .ico { width: 52px; height: 52px; border-radius: 14px; }
-  #sections > section, #revision > section { padding: 12px 8px 8px; border-radius: 18px; }
+  #sections > section, .espace > section { padding: 12px 8px 8px; border-radius: 18px; }
   .tile { padding: 10px 2px 8px; }
   #sections .name { font-size: 12px; }
   main { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }

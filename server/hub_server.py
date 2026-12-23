@@ -64,6 +64,7 @@ HUB_DIR = Path(__file__).resolve().parent.parent        # dossier Hub/
 WEB_DIR = HUB_DIR / "hub"                                # le site
 DATA_FILE = HUB_DIR / "data" / "hub-data.json"           # sites enregistrés (hors Git)
 REVISION_DIR = HUB_DIR / "data" / "revision"             # fiches de révision (hors Git)
+PERSO_DIR = HUB_DIR / "data" / "perso"                   # onglet Perso, même rangement (hors Git)
 PROGRESSION_DIR = HUB_DIR / "data" / "progression"       # progression des fiches (hors Git)
 STORE_JS = Path(__file__).resolve().parent / "hub-store.js"
 MAX_BODY = 512 * 1024                                    # 512 Ko max par envoi
@@ -110,14 +111,26 @@ def _read_json(path):
         return {}
 
 
+def _meta(head, name):
+    m = re.search(r'<meta\s+name="' + name + r'"\s+content="([^"]*)"', head, re.I)
+    return html.unescape(m.group(1)) if m else ""
+
+
 def _fiche_info(path, chemin):
-    """Titre et résumé lus dans la fiche (<title> et <meta name="claude:search">)."""
+    """Titre et résumé lus dans la fiche (<title> et <meta name="claude:search">).
+    Une copie d'artefact (scripts/ranger-artefact.py) donne aussi son original
+    (hub:source) et sa date de mise à jour (hub:maj)."""
     head = path.read_text(errors="replace")[:65536]
     t = re.search(r"<title>(.*?)</title>", head, re.S | re.I)
-    r = re.search(r'<meta\s+name="claude:search"\s+content="([^"]*)"', head, re.I)
-    return {"chemin": chemin,
+    info = {"chemin": chemin,
             "titre": html.unescape(t.group(1).strip()) if t else path.stem,
-            "resume": html.unescape(r.group(1)) if r else ""}
+            "resume": _meta(head, "claude:search")}
+    source, maj = _meta(head, "hub:source"), _meta(head, "hub:maj")
+    if source.startswith("https://"):
+        info["source"] = source
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", maj):
+        info["maj"] = maj
+    return info
 
 
 def _fiches(folder, prefix):
@@ -152,6 +165,15 @@ def fiche_path_ok(chemin):
     """« semestre/fiche » ou « semestre/UE/fiche », sans rien de piégé."""
     parts = chemin.split("/")
     return 2 <= len(parts) <= 3 and all(NAME.match(p) for p in parts)
+
+
+def fiche_file(chemin):
+    """Le fichier d'une fiche : « perso/… » dans data/perso/, sinon data/revision/.
+    None si le chemin est piégé."""
+    if chemin.startswith("perso/"):
+        rest = chemin[len("perso/"):]
+        return PERSO_DIR / f"{rest}.html" if fiche_path_ok(rest) else None
+    return REVISION_DIR / f"{chemin}.html" if fiche_path_ok(chemin) else None
 
 
 # ---------------------------------------------------------------------
@@ -239,6 +261,8 @@ class Handler(JsonMixin, SimpleHTTPRequestHandler):
                 return self._send_json(None)
         if self.path == "/api/revision":
             return self._send_json({"fiches": FICHES_URL, "semestres": scan_revision()})
+        if self.path == "/api/perso":
+            return self._send_json({"fiches": FICHES_URL + "/perso", "semestres": scan_revision(PERSO_DIR)})
         if self.path.startswith("/api/"):
             return self.send_error(404)
         return super().do_GET()  # fichiers du site
@@ -262,7 +286,7 @@ class Handler(JsonMixin, SimpleHTTPRequestHandler):
 
 
 class FichesHandler(JsonMixin, BaseHTTPRequestHandler):
-    """Les fiches : seulement les .html de data/revision/ et leur progression."""
+    """Les fiches : seulement les .html de data/revision/ et data/perso/, et leur progression."""
 
     def _host_ok(self) -> bool:
         return self.headers.get("Host", "") in FICHES_ALLOWED_HOSTS
@@ -273,11 +297,12 @@ class FichesHandler(JsonMixin, BaseHTTPRequestHandler):
         if self.path == "/hub-store.js":
             return self._send(STORE_JS.read_bytes(), "text/javascript; charset=utf-8")
         chemin = self.path.split("?")[0].lstrip("/")
-        if not chemin.endswith(".html") or not fiche_path_ok(chemin[:-5]):
+        f = fiche_file(chemin[:-5]) if chemin.endswith(".html") else None
+        if not f:
             return self.send_error(404)
         chemin = chemin[:-5]
         try:
-            page = (REVISION_DIR / f"{chemin}.html").read_text(errors="replace")
+            page = f.read_text(errors="replace")
         except OSError:
             return self.send_error(404)
         body = inject_store(page, read_progression(chemin)).encode()
@@ -288,7 +313,8 @@ class FichesHandler(JsonMixin, BaseHTTPRequestHandler):
             return self.send_error(403)
         prefix = "/api/progression/"
         chemin = self.path[len(prefix):] if self.path.startswith(prefix) else ""
-        if not fiche_path_ok(chemin) or not (REVISION_DIR / f"{chemin}.html").is_file():
+        f = fiche_file(chemin)
+        if not f or not f.is_file():
             return self.send_error(404)
         if self.headers.get("X-Hub") != "1":
             return self.send_error(403)

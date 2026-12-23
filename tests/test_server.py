@@ -177,6 +177,25 @@ class RevisionTests(unittest.TestCase):
         for bad in ("../x", "GI03/../x", "a/b/c/d", "a", "a/b.html", "a//b", "a/ b", ""):
             self.assertFalse(hs.fiche_path_ok(bad), bad)
 
+    def test_fiche_file(self):
+        """Perso : « perso/… » mène à data/perso/, le reste à data/revision/."""
+        self.assertEqual(hs.fiche_file("GI03/AI03/a"), hs.REVISION_DIR / "GI03/AI03/a.html")
+        self.assertEqual(hs.fiche_file("perso/1-PROJETS/JARVIS/carte"),
+                         hs.PERSO_DIR / "1-PROJETS/JARVIS/carte.html")
+        self.assertEqual(hs.fiche_file("perso/MOI/cv"), hs.PERSO_DIR / "MOI/cv.html")
+        for bad in ("perso/x", "perso/a/b/c/d", "perso/../x", "a/b/c/d", "", "perso"):
+            self.assertIsNone(hs.fiche_file(bad), bad)
+
+    def test_source_and_date(self):
+        """Une copie d'artefact donne son original et sa date ; adresse non https ignorée."""
+        f = self.root / "GI03" / "copie.html"
+        f.write_text('<html><head><meta name="hub:source" content="https://claude.ai/artifact/x">'
+                     '<meta name="hub:maj" content="2026-12-10"><title>Copie</title></head></html>')
+        info = hs._fiche_info(f, "GI03/copie")
+        self.assertEqual((info["source"], info["maj"]), ("https://claude.ai/artifact/x", "2026-12-10"))
+        f.write_text('<head><meta name="hub:source" content="javascript:alert(1)"><title>P</title></head>')
+        self.assertNotIn("source", hs._fiche_info(f, "GI03/copie"))
+
     def test_inject(self):
         out = hs.inject_store('<html><head lang="fr"><title>t</title></head></html>', {"k": "</script>"})
         head = out.index('<head lang="fr">') + len('<head lang="fr">')
@@ -202,7 +221,9 @@ class FichesHttpTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         root = Path(cls.tmp.name)
         make_revision(root / "revision")
+        make_revision(root / "perso")
         hs.REVISION_DIR = root / "revision"
+        hs.PERSO_DIR = root / "perso"
         hs.PROGRESSION_DIR = root / "progression"
         hs.DATA_FILE = root / "hub-data.json"
         cls.fiches = ThreadingHTTPServer(("127.0.0.1", 0), hs.FichesHandler)
@@ -273,6 +294,27 @@ class FichesHttpTests(unittest.TestCase):
         data = json.loads(body)
         self.assertEqual(data["fiches"], "https://fiches.exemple:8447")
         self.assertEqual(data["semestres"][0]["id"], "GI03")
+
+    def test_perso_api_and_fiche(self):
+        code, body = self.req(self.hport, "/api/perso")
+        self.assertEqual(code, 200)
+        data = json.loads(body)
+        self.assertEqual(data["fiches"], "https://fiches.exemple:8447/perso")
+        self.assertEqual(data["semestres"][0]["ues"][0]["fiches"][0]["chemin"], "GI03/AI03/a")
+        code, body = self.req(self.fport, "/perso/GI03/AI03/a.html")
+        self.assertEqual(code, 200)
+        self.assertIn(b"hub-store.js", body)
+        self.assertEqual(self.req(self.fport, "/perso/../revision/GI03/AI03/a.html")[0], 404)
+
+    def test_perso_progression_separate(self):
+        """La progression d'une fiche Perso est rangée à part de celle de Révision."""
+        h = {"X-Hub": "1", "Content-Type": "application/json"}
+        self.assertEqual(self.req(self.fport, "/api/progression/perso/GI03/AI03/a", "PUT",
+                                  b'{"perso-cle": "1"}', h)[0], 200)
+        self.assertIn(b"perso-cle", self.req(self.fport, "/perso/GI03/AI03/a.html")[1])
+        self.assertNotIn(b"perso-cle", self.req(self.fport, "/GI03/AI03/a.html")[1])
+        self.assertEqual(self.req(self.fport, "/api/progression/perso/GI03/AI03/absente", "PUT",
+                                  b"{}", h)[0], 404)
 
     def test_hub_does_not_serve_fiches(self):
         """Les fiches (code écrit par Claude) ne passent jamais par l'adresse du Hub."""

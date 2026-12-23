@@ -38,10 +38,11 @@
   <h1 class="sr-only">Portail</h1>
 
   <div class="bar">
-    <!-- Onglets : visibles seulement quand le serveur a des fiches (app.js §11) -->
+    <!-- Onglets : visibles seulement quand le serveur a des fiches (app.js §11) ; chacun n'apparaît que s'il a du contenu -->
     <div class="tabs" role="tablist" aria-label="Vue">
       <button class="tab" id="tabSites" type="button" role="tab" aria-controls="sections" aria-selected="true">Sites</button>
-      <button class="tab" id="tabRevision" type="button" role="tab" aria-controls="revision" aria-selected="false">Révision</button>
+      <button class="tab" id="tabRevision" type="button" role="tab" aria-controls="revision" aria-selected="false" hidden>Révision</button>
+      <button class="tab" id="tabPerso" type="button" role="tab" aria-controls="perso" aria-selected="false" hidden>Perso</button>
     </div>
     <input id="search" type="search" aria-label="Rechercher un site" autocomplete="off" spellcheck="false"
            placeholder="Rechercher un site">
@@ -66,8 +67,9 @@
 
   <!-- Les sections sont créées ici par app.js -->
   <div id="sections" role="tabpanel" aria-labelledby="tabSites"></div>
-  <!-- Onglet Révision : semestres → UE → fiches, créés par app.js §11 -->
-  <div id="revision" role="tabpanel" aria-labelledby="tabRevision"></div>
+  <!-- Onglets Révision et Perso : semestres (ou catégories) → UE (ou projets) → fiches, créés par app.js §11 -->
+  <div id="revision" class="espace" role="tabpanel" aria-labelledby="tabRevision"></div>
+  <div id="perso" class="espace" role="tabpanel" aria-labelledby="tabPerso"></div>
   <p id="noResult" class="empty" role="status" hidden>Aucun site trouvé.</p>
 
   <footer id="foot" role="status"></footer>
@@ -79,6 +81,7 @@
   <div class="viewbar">
     <button class="btn" id="viewBack" type="button">← Révision</button>
     <span id="viewTitle"></span>
+    <a class="btn" id="viewSource" target="_blank" rel="noopener noreferrer" hidden>Original ↗</a>
     <a class="btn" id="viewTab" target="_blank" rel="noopener noreferrer">Ouvrir dans un onglet ↗</a>
   </div>
   <iframe id="ficheFrame" title="Fiche de révision"

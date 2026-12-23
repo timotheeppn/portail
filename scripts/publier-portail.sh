@@ -30,7 +30,7 @@ AUTEUR_NOM="timotheeppn"
 AUTEUR_MAIL="291772530+timotheeppn@users.noreply.github.com"
 
 # Fichiers du dépôt privé qui ne partent jamais (README et LICENSE : ceux du public).
-PRIVES=(AUDIT.md TESTS.md README.md docs/PLAN-hub-prive.md docs/PLAN-vitrine.md)
+PRIVES=(AUDIT.md TESTS.md README.md "docs/PLAN-*.md")   # motifs, développés dans la copie
 
 # Toujours interdits : chemin perso, nom de tailnet Tailscale, adresses mail.
 GENERIQUES='/home/[a-z]|tail[0-9a-f]{6}\.ts\.net|@gmail\.com|@outlook\.|@hotmail\.'
@@ -60,7 +60,7 @@ fi
 # 3. Export du dernier commit, sans les fichiers privés.
 EXPORT="$(mktemp -d)"; trap 'rm -rf "$EXPORT"' EXIT
 git archive HEAD | tar -x -C "$EXPORT"
-for f in "${PRIVES[@]}"; do rm -f "$EXPORT/$f"; done
+for f in "${PRIVES[@]}"; do rm -f "$EXPORT"/$f; done   # $f sans guillemets : le motif est développé
 
 # 4. Copie dans le clone. --delete retire ce qui a disparu du privé ; .git,
 #    README.md et LICENSE du dépôt public ne sont jamais touchés.

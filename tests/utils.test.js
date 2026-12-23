@@ -194,7 +194,7 @@ test("serveur : détecté en lui posant la question, pas d'après l'adresse (Por
   assert.doesNotMatch(app, /isLocalHost/);
   assert.equal(U.isLocalHost, undefined);
   assert.match(app, /fetch\("\/api\/data"/);
-  assert.match(app, /fetchJson\("\/api\/revision"\)/);
+  assert.match(app, /api: "\/api\/revision"/);
 });
 
 /* ---------- Onglet Révision ------------------------------------------ */
@@ -256,7 +256,7 @@ test("Révision : fiches dans un cadre isolé, jamais sur l'adresse du Hub", () 
   assert.match(html, /<iframe[^>]*id="ficheFrame"[^>]*sandbox="allow-scripts allow-popups/);
   assert.doesNotMatch(html, /id="ficheFrame"[^>]*allow-same-origin/);
   assert.doesNotMatch(html, /sandbox="[^"]*allow-top-navigation/);
-  assert.match(read("app.js"), /U\.ficheUrl\(rev\.base,/);
+  assert.match(read("app.js"), /U\.ficheUrl\(sp\.tree\.base,/);
 });
 
 test("app.js : `view` est déclarée avant le premier affichage (sinon la page plante au démarrage)", () => {
@@ -275,7 +275,7 @@ test("glisser entre onglets : au doigt seulement, jamais depuis les bords (geste
 
 test("pavé tactile : glissé horizontal à deux doigts, seuil, pause contre l'élan, pas dans une fiche", () => {
   const app = read("app.js");
-  assert.match(app, /addEventListener\("wheel", e => \{\s*if \(!rev \|\| !viewer\.hidden \|\| e\.ctrlKey/);
+  assert.match(app, /addEventListener\("wheel", e => \{\s*if \(tabs\(\)\.length < 2 \|\| !viewer\.hidden \|\| e\.ctrlKey/);
   assert.match(app, /Math\.abs\(e\.deltaX\) <= WHEEL\.ratio \* Math\.abs\(e\.deltaY\)\) return/); // vertical : rien
   assert.match(app, /\{ passive: false \}/);                // sinon preventDefault est ignoré
   assert.match(app, /wheelLock = e\.timeStamp \+ WHEEL\.pause/);
@@ -283,7 +283,7 @@ test("pavé tactile : glissé horizontal à deux doigts, seuil, pause contre l'�
 
 test("rangement : sections en cartes alignées, grosses sections sur deux cartes", () => {
   const css = read("style.css");
-  assert.match(css, /#sections, #revision \{ display: grid;[^}]*grid-auto-flow: row dense/);
+  assert.match(css, /#sections, \.espace \{ display: grid;[^}]*grid-auto-flow: row dense/);
   assert.match(css, /section\.large \{ grid-column: span 2; \}/);
   assert.match(read("app.js"), /sec\.items\.length > 8\) section\.classList\.add\("large"\)/);
 });
@@ -309,14 +309,55 @@ test("sandboxFor : même adresse que le Portail -> pas de allow-same-origin (la 
   assert.match(U.sandboxFor("https://portail.exemple:8447/A/b.html", page), /allow-same-origin/); // autre port = autre origine
   assert.doesNotMatch(U.sandboxFor("pas une adresse", page), /allow-same-origin/);
   assert.match(U.sandboxFor("https://x/a.html", page), /^allow-scripts/);
-  assert.match(read("app.js"), /frame\.setAttribute\("sandbox", U\.sandboxFor\(url, location\.origin\)\)/);
+  assert.match(read("app.js"), /f\.setAttribute\("sandbox", U\.sandboxFor\(url, location\.origin\)\);[^\n]*\n\s*f\.src = url;/); // sandbox avant src
+  assert.doesNotMatch(read("app.js"), /\bframe\.src = /);    // cadre neuf : pas d'entrée d'historique (retour sous Safari)
 });
 
 test("mode démo : sans serveur, l'onglet Révision lit demo/revision.json", () => {
   const app = read("app.js");
-  assert.match(app, /fetchJson\("\/api\/revision"\)/);
-  assert.match(app, /fetchJson\("demo\/revision\.json"\)/);
-  assert.ok(app.indexOf('fetchJson("/api/revision")') < app.indexOf('fetchJson("demo/revision.json")')); // le serveur d'abord
+  assert.match(app, /api: "\/api\/revision", demo: "demo\/revision\.json"/);
+  assert.match(app, /let d = await fetchJson\(sp\.api\)[^\n]*\n\s*if \(!d && sp\.demo\)/); // le serveur d'abord
+});
+
+/* ---------- Onglet Perso ---------------------------------------------- */
+
+test("Perso : jamais dans la vitrine (pas de démo, rien dans hub/demo)", () => {
+  const app = read("app.js");
+  assert.match(app, /api: "\/api\/perso", demo: null/);
+  assert.doesNotMatch(app, /demo\/perso/);
+  assert.ok(!fs.readdirSync(path.join(__dirname, "../hub/demo")).some(f => /perso/i.test(f)));
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../scripts/vitrine-demo.py"), "utf8"), /data\/perso|"perso"/);
+});
+
+test("Perso : 3e onglet et son panneau, cachés tant qu'il n'y a rien", () => {
+  const html = read("index.html");
+  assert.match(html, /id="tabPerso"[^>]*aria-controls="perso"[^>]*hidden/);
+  assert.match(html, /id="tabRevision"[^>]*hidden/);
+  assert.match(html, /<div id="perso" class="espace" role="tabpanel"/);
+});
+
+test("nextTab : le geste mène à l'onglet voisin, rien au bout", () => {
+  const all = ["sites", "revision", "perso"];
+  assert.equal(U.nextTab(all, "sites", 1), "revision");
+  assert.equal(U.nextTab(all, "revision", 1), "perso");
+  assert.equal(U.nextTab(all, "perso", 1), "perso");
+  assert.equal(U.nextTab(all, "perso", -1), "revision");
+  assert.equal(U.nextTab(all, "sites", -1), "sites");
+  assert.equal(U.nextTab(["sites", "perso"], "sites", 1), "perso");      // pas de Révision : on saute
+  assert.equal(U.nextTab(["sites"], "perso", 1), "sites");               // onglet disparu
+});
+
+test("validateRevision : garde l'original (https) et la date d'une copie, rejette le reste", () => {
+  const f = c => U.validateRevision({ fiches: "https://h", semestres: [{ id: "S", fiches: [{ chemin: "S/a", titre: "a", ...c }] }] })
+    .semestres[0].fiches[0];
+  const ok = f({ source: "https://claude.ai/artifact/x", maj: "2026-12-19" });
+  assert.equal(ok.source, "https://claude.ai/artifact/x");
+  assert.equal(ok.maj, "2026-12-19");
+  const bad = f({ source: "javascript:alert(1)", maj: "<b>" });
+  assert.equal(bad.source, undefined);
+  assert.equal(bad.maj, undefined);
+  assert.equal(f({ source: "http://claude.ai/x" }).source, undefined);   // https seulement
+  assert.equal(U.dateFr("2026-12-19"), "19/12/2026");
 });
 
 test("code copiable : aucun nom de machine ni chemin perso dans le code publié", () => {

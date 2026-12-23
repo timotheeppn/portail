@@ -188,7 +188,13 @@
     const list = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === "object");
     const named = x => typeof x.id === "string" && x.id;
     const fiches = a => list(a).filter(f => typeof f.chemin === "string" && CHEMIN.test(f.chemin))
-      .map(f => ({ chemin: f.chemin, titre: clip(f.titre, 120) || f.chemin, resume: clip(f.resume, 400) }));
+      .map(f => {
+        const o = { chemin: f.chemin, titre: clip(f.titre, 120) || f.chemin, resume: clip(f.resume, 400) };
+        // Copie d'un artefact : son original (https seulement) et sa date de mise à jour
+        if (typeof f.source === "string" && /^https:\/\//i.test(f.source) && isWeb(f.source)) o.source = f.source.trim();
+        if (typeof f.maj === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.maj)) o.maj = f.maj;
+        return o;
+      });
     const liens = a => list(a).map(l => ({ titre: clip(l.titre, 120), url: isWeb(l.url) ? normalizeUrl(l.url) : null }))
       .filter(l => l.url && l.url !== "#").map(l => ({ titre: l.titre || hostOf(l.url), url: l.url }));
     const base = isWeb(d.fiches) && normalizeUrl(d.fiches) ? String(d.fiches).trim().replace(/\/+$/, "") : null;
@@ -201,6 +207,19 @@
         })),
       })),
     };
+  }
+
+  /** Onglet voisin dans le sens du geste (+1 : vers la droite), sans dépasser les bords. */
+  function nextTab(list, current, dir) {
+    const i = list.indexOf(current);
+    if (i < 0) return list[0];
+    return list[Math.max(0, Math.min(list.length - 1, i + dir))];
+  }
+
+  /** « 2026-12-19 » -> « 19/12/2026 ». */
+  function dateFr(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
   }
 
   /** Adresse d'une fiche sur le serveur des fiches, ou null si le chemin est piégé. */
@@ -228,7 +247,7 @@
   }
 
   const api = { COLORS, COLOR_NAMES, MAX, normalizeUrl, isWeb, hostOf, iconDomains, needsCheck, matches, keepIcon, validateData, nameFromUrl, linkFromDrop,
-                validateRevision, ficheUrl, ficheText, sandboxFor };
+                validateRevision, ficheUrl, ficheText, sandboxFor, nextTab, dateFr };
 
   // Export : Node (tests) ou navigateur (variable globale HubUtils)
   if (typeof module !== "undefined" && module.exports) module.exports = api;

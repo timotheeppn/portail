@@ -11,7 +11,7 @@
  *   7. Thème jour / nuit
  *   8. Recherche
  *  10. Glisser un lien sur une section pour l'ajouter
- *  11. Onglet Révision : fiches par semestre et UE, lecteur plein écran
+ *  11. Onglets Révision et Perso : fiches par semestre et UE, lecteur plein écran
  *
  * Règle de sécurité suivie partout : on n'insère JAMAIS du texte venant
  * de l'utilisateur avec innerHTML, toujours avec textContent. Ça empêche
@@ -22,7 +22,7 @@
 const U = HubUtils;              // fonctions de utils.js
 const STORAGE_KEY = "hub-data-v1";
 const THEME_KEY = "hub-theme";
-let view = "sites";              // onglet affiché : "sites" ou "revision" (voir §11)
+let view = "sites";              // onglet affiché : "sites", "revision" ou "perso" (voir §11)
 
 /* ---------- 1. Données ------------------------------------------------ */
 
@@ -444,7 +444,7 @@ const search = $("#search");
  * Les tuiles sont dans le même ordre que `data` (voir render).
  */
 function filter() {
-  if (view === "revision") return filterRevision();
+  if (view !== "sites") return filterSpace();
   const q = search.value.trim();
   let found = 0;
   document.querySelectorAll("#sections section").forEach((s, si) => {
@@ -465,7 +465,7 @@ search.addEventListener("input", filter);
 // Entrée = ouvre le premier site visible ; Échap = vide la recherche
 search.addEventListener("keydown", e => {
   if (e.key === "Enter") {
-    const panel = view === "revision" ? "#revision" : "#sections";
+    const panel = view === "sites" ? "#sections" : "#" + view;
     const a = document.querySelector(`${panel} .cell:not(.hidden) a.tile`);
     if (a?.target) window.open(a.href, "_blank", "noopener");
     else if (a) a.click();                       // fiche : s'ouvre dans le lecteur
@@ -541,58 +541,77 @@ document.addEventListener("dragover", e => {
 });
 document.addEventListener("drop", e => { if (!dragFromPage) e.preventDefault(); });
 
-/* ---------- 11. Onglet Révision ---------------------------------------
- * Le serveur (hub_server.py) lit data/revision/ : semestres → UE → fiches.
+/* ---------- 11. Onglets Révision et Perso -----------------------------
+ * Le serveur (hub_server.py) lit data/revision/ et data/perso/, rangés de
+ * la même façon : semestres (ou catégories) → UE (ou projets) → fiches.
  * Une fiche est un artefact Claude. Elle est servie par l'AUTRE adresse du
  * serveur et s'ouvre dans un cadre isolé (#ficheFrame) : son code ne peut
  * ni lire ni modifier ta liste de sites. Sa progression est gardée sur le
  * serveur (server/hub-store.js), donc la même sur le PC et l'iPad.
  *
- * L'adresse d'une fiche ouverte finit par #fiche/<chemin> : le bouton
- * retour (ou le geste retour de l'iPad) referme le lecteur, et
- * « Reprendre » rouvre la dernière fiche.
+ * L'adresse d'une fiche ouverte finit par #fiche/<chemin> (Révision) ou
+ * #perso/<chemin> (Perso) : le bouton retour (ou le geste retour de
+ * l'iPad) referme le lecteur, et « Reprendre » rouvre la dernière fiche.
+ *
+ * Perso n'a pas de démo : sans serveur (la vitrine), l'onglet n'existe pas.
  */
 const TAB_KEY = "hub-tab";
-const LAST_KEY = "hub-derniere-fiche";
-let rev = null;                  // l'arbre, vérifié par U.validateRevision
+const SPACES = {
+  revision: {
+    id: "revision", api: "/api/revision", demo: "demo/revision.json", hash: "fiche", last: "hub-derniere-fiche",
+    label: "Révision", recherche: "Rechercher une fiche ou une UE", vide: "Aucune fiche trouvée.",
+    genre: "Fiche de révision", tout: "Tout le semestre", titreUe: ue => `${ue.id} · ${ue.nom}`,
+    foot: "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.",
+    tree: null,
+  },
+  perso: {
+    id: "perso", api: "/api/perso", demo: null, hash: "perso", last: "hub-dernier-perso",
+    label: "Perso", recherche: "Rechercher un document ou un projet", vide: "Aucun document trouvé.",
+    genre: "Document", tout: "Divers", titreUe: ue => ue.nom,
+    foot: "Tes artefacts Claude, copiés ici et remis à jour quand ils changent sur claude.ai.",
+    tree: null,
+  },
+};
+const ORDER = ["sites", "revision", "perso"];
+const TAB_ID = { sites: "#tabSites", revision: "#tabRevision", perso: "#tabPerso" };
+const HASH = /^#(fiche|perso)\/(.+)$/;
+/** Les onglets qui existent (Sites, puis ceux qui ont des fiches). */
+const tabs = () => ORDER.filter(v => v === "sites" || SPACES[v].tree);
+const spaceOfHash = h => Object.values(SPACES).find(s => s.hash === h);
 let openedHere = false;          // lecteur ouvert depuis le Portail (le retour peut faire history.back)
+let openSpace = null;            // l'espace de la fiche ouverte
 
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: k => v => { try { localStorage.setItem(k, v); } catch (e) {} },
 };
 
-let FOOT_REVISION = "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.";
-
 function setView(v) {
   const before = view;
-  view = v === "revision" && rev ? "revision" : "sites";
+  view = tabs().includes(v) ? v : "sites";
   document.body.dataset.view = view;
-  // Le nouvel onglet arrive du côté où il se trouve (Révision à droite, Sites à gauche).
+  // Le nouvel onglet arrive du côté où il se trouve.
   if (before !== view) {
-    const panel = $(view === "revision" ? "#revision" : "#sections");
+    const panel = $(view === "sites" ? "#sections" : "#" + view);
     panel.classList.remove("arrive-droite", "arrive-gauche");
     void panel.offsetWidth;                           // relance l'animation
-    panel.classList.add(view === "revision" ? "arrive-droite" : "arrive-gauche");
+    panel.classList.add(ORDER.indexOf(view) > ORDER.indexOf(before) ? "arrive-droite" : "arrive-gauche");
   }
-  $("#tabSites").setAttribute("aria-selected", String(view === "sites"));
-  $("#tabRevision").setAttribute("aria-selected", String(view === "revision"));
-  if (view === "revision") setEditing(false);
-  search.placeholder = view === "revision"
-    ? "Rechercher une fiche ou une UE"
-    : "Rechercher un site";
-  search.setAttribute("aria-label", view === "revision" ? "Rechercher une fiche" : "Rechercher un site");
-  $("#foot").textContent = view === "revision" ? FOOT_REVISION : FOOT_NORMAL;
-  $("#noResult").textContent = view === "revision" ? "Aucune fiche trouvée." : "Aucun site trouvé.";
+  for (const t of ORDER) $(TAB_ID[t]).setAttribute("aria-selected", String(view === t));
+  const sp = SPACES[view];
+  if (sp) setEditing(false);
+  search.placeholder = sp ? sp.recherche : "Rechercher un site";
+  search.setAttribute("aria-label", sp ? sp.recherche : "Rechercher un site");
+  $("#foot").textContent = sp ? sp.foot : FOOT_NORMAL;
+  $("#noResult").textContent = sp ? sp.vide : "Aucun site trouvé.";
   store.set(TAB_KEY)(view);
   filter();
 }
-$("#tabSites").addEventListener("click", () => setView("sites"));
-$("#tabRevision").addEventListener("click", () => setView("revision"));
+for (const t of ORDER) $(TAB_ID[t]).addEventListener("click", () => setView(t));
 
 /*
  * Glisser au doigt pour changer d'onglet, comme les pages d'un iPhone :
- * doigt vers la gauche -> Révision (à droite), vers la droite -> Sites.
+ * doigt vers la gauche -> l'onglet de droite, vers la droite -> celui de gauche.
  * Pour ne pas se battre avec le navigateur :
  *  - au doigt seulement (à la souris / au pavé tactile, le glissé
  *    horizontal sert déjà à « page précédente ») ;
@@ -608,7 +627,7 @@ const SWIPE = { edge: 28, min: 70, ratio: 1.8, maxMs: 700 };
 let swipe = null;
 document.addEventListener("pointerdown", e => {
   swipe = null;
-  if (e.pointerType !== "touch" || !e.isPrimary || !rev || !viewer.hidden) return;
+  if (e.pointerType !== "touch" || !e.isPrimary || tabs().length < 2 || !viewer.hidden) return;
   if (e.clientX < SWIPE.edge || e.clientX > innerWidth - SWIPE.edge) return;
   if (document.querySelector("dialog[open], #themeMenu:popover-open") || e.target.closest("input, select, textarea")) return;
   swipe = { x: e.clientX, y: e.clientY, t: e.timeStamp };
@@ -619,15 +638,15 @@ document.addEventListener("pointerup", e => {
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, dt = e.timeStamp - swipe.t;
   swipe = null;
   if (Math.abs(dx) < SWIPE.min || Math.abs(dx) < SWIPE.ratio * Math.abs(dy) || dt > SWIPE.maxMs) return;
-  const next = dx < 0 ? "revision" : "sites";
+  const next = U.nextTab(tabs(), view, dx < 0 ? 1 : -1);
   if (next !== view) { setView(next); window.scrollTo({ top: 0 }); }
 });
 
 /*
  * Même geste au pavé tactile : glisser à deux doigts vers la gauche ->
- * Révision, vers la droite -> Sites. C'est aussi le geste « page
- * précédente / suivante » du navigateur : sur le Hub, on le garde pour
- * nous (preventDefault ici, overscroll-behavior-x dans style.css).
+ * l'onglet de droite, vers la droite -> celui de gauche. C'est aussi le
+ * geste « page précédente / suivante » du navigateur : sur le Hub, on le
+ * garde pour nous (preventDefault ici, overscroll-behavior-x dans style.css).
  *  - seulement un glissé nettement horizontal : le défilement vertical
  *    reste normal ;
  *  - il faut cumuler 120 px, puis 0,9 s de pause absorbe l'élan du pavé
@@ -637,7 +656,7 @@ document.addEventListener("pointerup", e => {
 const WHEEL = { seuil: 120, ratio: 1.5, pause: 900, oubli: 250 };
 let wheelX = 0, wheelLast = 0, wheelLock = 0;
 addEventListener("wheel", e => {
-  if (!rev || !viewer.hidden || e.ctrlKey || document.querySelector("dialog[open]")) return;
+  if (tabs().length < 2 || !viewer.hidden || e.ctrlKey || document.querySelector("dialog[open]")) return;
   if (Math.abs(e.deltaX) <= WHEEL.ratio * Math.abs(e.deltaY)) return;   // défilement vertical
   e.preventDefault();                                                   // pas de « page précédente »
   if (e.timeStamp < wheelLock) return;                                  // élan du geste précédent
@@ -645,32 +664,34 @@ addEventListener("wheel", e => {
   wheelLast = e.timeStamp;
   wheelX += e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;               // lignes -> pixels
   if (Math.abs(wheelX) < WHEEL.seuil) return;
-  const next = wheelX > 0 ? "revision" : "sites";
+  const next = U.nextTab(tabs(), view, wheelX > 0 ? 1 : -1);
   wheelX = 0;
   wheelLock = e.timeStamp + WHEEL.pause;
   if (next !== view) setView(next);
 }, { passive: false });
 
-/** Toutes les fiches, avec leur UE (null pour une fiche de tout le semestre). */
-function allFiches() {
-  return rev.semestres.flatMap(s => [...s.fiches.map(f => ({ f, ue: null })),
-                                     ...s.ues.flatMap(ue => ue.fiches.map(f => ({ f, ue })))]);
+/** Toutes les fiches d'un espace, avec leur UE (null pour une fiche de tout le semestre). */
+function allFiches(sp) {
+  return sp.tree.semestres.flatMap(s => [...s.fiches.map(f => ({ f, ue: null })),
+                                         ...s.ues.flatMap(ue => ue.fiches.map(f => ({ f, ue })))]);
 }
 
 /**
- * Tuile d'une fiche : un lien vers #fiche/<chemin>, ouvert dans le lecteur.
- * Sous le titre : l'UE (dans « Reprendre ») ou le début du résumé (ailleurs,
- * l'UE est déjà dans le titre de la section).
+ * Tuile d'une fiche : un lien vers #fiche/<chemin> (ou #perso/…), ouvert
+ * dans le lecteur. Sous le titre : l'UE (dans « Reprendre ») ou le début
+ * du résumé (ailleurs, l'UE est déjà dans le titre de la section), précédé
+ * de la date de mise à jour pour une copie d'artefact.
  */
-function ficheCell(f, ue, showUe) {
+function ficheCell(sp, f, ue, showUe) {
   const cell = el("div", "cell");
   cell.dataset.q = U.ficheText(f, ue);
   const a = el("a", "tile");
-  a.href = "#fiche/" + f.chemin;
+  a.href = `#${sp.hash}/${f.chemin}`;
   a.dataset.focus = "fiche " + f.chemin;
   if (f.resume) a.title = f.resume;
   const txt = el("div", "txt");
-  const sub = showUe ? (ue ? `${ue.id} · ${ue.nom}` : "Tout le semestre") : (f.resume || "Fiche de révision");
+  const sub = showUe ? (ue ? sp.titreUe(ue) : sp.tout)
+    : [f.maj && `Mis à jour le ${U.dateFr(f.maj)}`, f.resume || (!f.maj && sp.genre)].filter(Boolean).join(" · ");
   txt.append(el("div", "name", f.titre), el("div", "sub", sub));
   const ico = el("div", "ico", ue ? ue.id.slice(0, 4) : "★");
   ico.setAttribute("aria-hidden", "true");
@@ -680,7 +701,7 @@ function ficheCell(f, ue, showUe) {
   return cell;
 }
 
-/** Tuile d'un lien (ex. artefact Docs ou Slides, qui s'ouvre sur claude.ai). */
+/** Tuile d'un lien (ex. artefact Docs ou Design, qui s'ouvre sur claude.ai). */
 function lienCell(l, ue) {
   const cell = el("div", "cell");
   cell.dataset.q = U.ficheText({ titre: l.titre, resume: U.hostOf(l.url) }, ue);
@@ -709,32 +730,32 @@ function revSection(title, color, cells) {
   return section;
 }
 
-function renderRevision() {
-  const root = $("#revision");
+function renderSpace(sp) {
+  const root = $("#" + sp.id);
   root.textContent = "";
   // « Reprendre » : la dernière fiche ouverte, en tête.
-  const last = allFiches().find(x => x.f.chemin === store.get(LAST_KEY));
+  const last = allFiches(sp).find(x => x.f.chemin === store.get(sp.last));
   if (last) {
-    const s = revSection("Reprendre", "tools", [ficheCell(last.f, last.ue, true)]);
+    const s = revSection("Reprendre", "tools", [ficheCell(sp, last.f, last.ue, true)]);
     s.classList.add("resume");
     root.append(s);
   }
-  rev.semestres.forEach(sem => {
+  sp.tree.semestres.forEach(sem => {
     root.append(el("p", "semtitle", sem.nom));
-    if (sem.fiches.length) root.append(revSection("Tout le semestre", "tools", sem.fiches.map(f => ficheCell(f, null))));
+    if (sem.fiches.length) root.append(revSection(sp.tout, "tools", sem.fiches.map(f => ficheCell(sp, f, null))));
     sem.ues.forEach((ue, i) => {
-      const cells = [...ue.fiches.map(f => ficheCell(f, ue)), ...ue.liens.map(l => lienCell(l, ue))];
-      if (cells.length) root.append(revSection(`${ue.id} · ${ue.nom}`, U.COLORS[i % U.COLORS.length], cells));
+      const cells = [...ue.fiches.map(f => ficheCell(sp, f, ue)), ...ue.liens.map(l => lienCell(l, ue))];
+      if (cells.length) root.append(revSection(sp.titreUe(ue), U.COLORS[i % U.COLORS.length], cells));
     });
   });
-  filterRevision();
+  if (view === sp.id) filterSpace();
 }
 
-/** Recherche dans l'onglet Révision (titre, résumé, UE). */
-function filterRevision() {
+/** Recherche dans l'onglet de fiches affiché (titre, résumé, UE). */
+function filterSpace() {
   const q = search.value.trim().toLowerCase();
   let found = 0;
-  document.querySelectorAll("#revision section").forEach(s => {
+  document.querySelectorAll(`#${view} section`).forEach(s => {
     let shown = 0;
     s.querySelectorAll(".cell").forEach(c => {
       const ok = !q || c.dataset.q.includes(q);
@@ -748,22 +769,43 @@ function filterRevision() {
 }
 
 /* --- Lecteur de fiche --- */
-const viewer = $("#viewer"), frame = $("#ficheFrame");
+const viewer = $("#viewer");
+let frame = $("#ficheFrame");
 
-function openFiche(chemin) {
-  const x = allFiches().find(y => y.f.chemin === chemin);
-  const url = x && U.ficheUrl(rev.base, chemin);
+/**
+ * Charge une adresse dans un cadre NEUF. Changer le src d'un cadre déjà
+ * affiché ajoute une entrée à l'historique (Safari) : le bouton retour
+ * reculerait alors dans le cadre au lieu de refermer le lecteur.
+ * Retirer l'ancien cadre arrête aussi la fiche (et envoie sa progression).
+ */
+function loadFrame(url) {
+  const f = frame.cloneNode(false);
+  f.setAttribute("sandbox", U.sandboxFor(url, location.origin)); // avant src : vaut pour ce chargement
+  f.src = url;
+  frame.replaceWith(f);
+  frame = f;
+}
+
+function openFiche(sp, chemin) {
+  const x = allFiches(sp).find(y => y.f.chemin === chemin);
+  const url = x && U.ficheUrl(sp.tree.base, chemin);
   if (!url) return closeFiche();
-  setView("revision");
-  if (frame.src !== url) {
-    frame.setAttribute("sandbox", U.sandboxFor(url, location.origin)); // avant src : vaut pour ce chargement
-    frame.src = url;
-  }
-  $("#viewTitle").textContent = x.ue ? `${x.ue.id} · ${x.f.titre}` : x.f.titre;
+  setView(sp.id);
+  openSpace = sp;
+  if (frame.src !== url) loadFrame(url);
+  $("#viewBack").textContent = "← " + sp.label;
+  $("#viewTitle").textContent = x.ue && sp.id === "revision" ? `${x.ue.id} · ${x.f.titre}` : x.f.titre;
   $("#viewTab").href = url;
+  // Copie d'un artefact : lien vers l'original sur claude.ai, avec sa date
+  const src = $("#viewSource");
+  src.hidden = !x.f.source;
+  if (x.f.source) {
+    src.href = x.f.source;
+    src.title = "Ouvrir l'original sur claude.ai" + (x.f.maj ? ` (copie du ${U.dateFr(x.f.maj)})` : "");
+  }
   viewer.hidden = false;
   document.body.classList.add("viewing");
-  store.set(LAST_KEY)(chemin);
+  store.set(sp.last)(chemin);
   $("#viewBack").focus();
 }
 
@@ -771,15 +813,19 @@ function closeFiche() {
   if (viewer.hidden) return;
   viewer.hidden = true;
   document.body.classList.remove("viewing");
-  frame.src = "about:blank";     // arrête la fiche (et envoie sa progression)
-  renderRevision();              // « Reprendre » à jour
-  document.querySelector(`#revision [data-focus="fiche ${CSS.escape(store.get(LAST_KEY) || "")}"]`)?.focus();
+  loadFrame("about:blank");      // arrête la fiche (et envoie sa progression)
+  const sp = openSpace;
+  openSpace = null;
+  if (!sp) return;
+  renderSpace(sp);               // « Reprendre » à jour
+  document.querySelector(`#${sp.id} [data-focus="fiche ${CSS.escape(store.get(sp.last) || "")}"]`)?.focus();
 }
 
-/** L'adresse décide : #fiche/<chemin> = lecteur ouvert, sinon fermé. */
+/** L'adresse décide : #fiche/<chemin> ou #perso/<chemin> = lecteur ouvert, sinon fermé. */
 function onHash() {
-  const m = location.hash.match(/^#fiche\/(.+)$/);
-  if (m && rev) openFiche(decodeURIComponent(m[1]));
+  const m = location.hash.match(HASH);
+  const sp = m && spaceOfHash(m[1]);
+  if (sp?.tree) openFiche(sp, decodeURIComponent(m[2]));
   else closeFiche();
 }
 window.addEventListener("hashchange", onHash);
@@ -791,7 +837,6 @@ function leaveFiche() {
 $("#viewBack").addEventListener("click", leaveFiche);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !viewer.hidden) leaveFiche(); });
 
-/** Charge l'arbre des fiches. Sans serveur ou sans fiche, l'onglet reste caché. */
 async function fetchJson(url) {
   try {
     const r = await fetch(url, { cache: "no-store" });
@@ -800,25 +845,28 @@ async function fetchJson(url) {
 }
 
 /**
- * Charge l'arbre des fiches : celui du serveur, sinon (site sans serveur,
- * comme la vitrine) la démo de hub/demo/. Sans rien, l'onglet reste caché.
+ * Charge l'arbre d'un espace : celui du serveur, sinon (site sans serveur,
+ * comme la vitrine) la démo de hub/demo/ s'il y en a une. Sans fiche ni
+ * lien, l'onglet reste caché.
  */
-async function loadRevision() {
-  let d = await fetchJson("/api/revision");
-  let demo = false;
-  if (!d) {
-    d = await fetchJson("demo/revision.json");
+async function loadSpace(sp) {
+  let d = await fetchJson(sp.api), demo = false;
+  if (!d && sp.demo) {
+    d = await fetchJson(sp.demo);
     if (d) { demo = true; d.fiches = new URL("demo/fiches", location.href).href; }
   }
-  rev = d && U.validateRevision(d);
-  if (demo && rev) FOOT_REVISION = "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.";
-  if (!rev || !rev.base || !allFiches().length && !rev.semestres.some(s => s.ues.some(u => u.liens.length))) {
-    rev = null;
-    return;
-  }
-  document.body.classList.add("has-revision");
-  renderRevision();
-  setView(location.hash.startsWith("#fiche/") ? "revision" : store.get(TAB_KEY));
-  onHash();
+  const t = d && U.validateRevision(d);
+  if (!t || !t.base || !t.semestres.some(s => s.fiches.length || s.ues.some(u => u.fiches.length || u.liens.length))) return;
+  sp.tree = t;
+  if (demo) sp.foot = "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.";
+  $(TAB_ID[sp.id]).hidden = false;
+  document.body.classList.add("has-tabs");
+  renderSpace(sp);
 }
-loadRevision();
+
+Promise.all(Object.values(SPACES).map(loadSpace)).then(() => {
+  if (tabs().length < 2) return;
+  const m = location.hash.match(HASH);
+  setView(m && spaceOfHash(m[1])?.tree ? spaceOfHash(m[1]).id : store.get(TAB_KEY));
+  onHash();
+});
