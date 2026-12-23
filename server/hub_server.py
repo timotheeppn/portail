@@ -47,6 +47,8 @@ import os
 import re
 import sys
 import threading
+import time
+import unicodedata
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -65,6 +67,9 @@ WEB_DIR = HUB_DIR / "hub"                                # le site
 DATA_FILE = HUB_DIR / "data" / "hub-data.json"           # sites enregistrés (hors Git)
 REVISION_DIR = HUB_DIR / "data" / "revision"             # fiches de révision (hors Git)
 PERSO_DIR = HUB_DIR / "data" / "perso"                   # onglet Perso, même rangement (hors Git)
+CATALOGUE = HUB_DIR / "data" / "catalogue.json"          # artefacts claude.ai copiés (scripts/maj-perso.py)
+CORBEILLE = HUB_DIR / "data" / "corbeille"               # ce que le crayon supprime
+MAX_COPIE = 8 * 1024 * 1024                              # une copie d'artefact (images comprises)
 PROGRESSION_DIR = HUB_DIR / "data" / "progression"       # progression des fiches (hors Git)
 STORE_JS = Path(__file__).resolve().parent / "hub-store.js"
 MAX_BODY = 512 * 1024                                    # 512 Ko max par envoi
@@ -74,6 +79,7 @@ FICHES_URL = os.environ.get("HUB_FICHES_URL", f"http://127.0.0.1:{FICHES_PORT}")
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")       # nom de dossier ou de fiche
 PROG_LOCK = threading.Lock()
+EDIT_LOCK = threading.Lock()                            # crayon et copies : un à la fois
 
 
 # ---------------------------------------------------------------------
@@ -144,9 +150,30 @@ def _liens(meta):
             and isinstance(l.get("url"), str) and re.match(r"https?://", l["url"])]
 
 
+def _titres(fiches, meta):
+    """Titre choisi avec le crayon (gardé quand la copie est remise à jour)."""
+    t = meta.get("titres") if isinstance(meta.get("titres"), dict) else {}
+    for f in fiches:
+        nom = f["chemin"].rsplit("/", 1)[-1]
+        if isinstance(t.get(nom), str) and t[nom].strip():
+            f["titre"] = t[nom].strip()[:120]
+    return fiches
+
+
+def _attente(espace, groupe):
+    """Artefacts ajoutés avec le crayon, pas encore copiés : [{titre, url}]."""
+    out = []
+    for e in read_catalogue()["artefacts"]:
+        dest = str(e.get("dest", ""))
+        if dest.rsplit("/", 1)[0] == f"{espace}/{groupe}" and not e.get("maj"):
+            out.append({"titre": str(e.get("titre") or dest.rsplit("/", 1)[-1]), "url": e["url"]})
+    return out
+
+
 def scan_revision(root=None):
     """Semestres → UE → fiches, lu dans les dossiers (rien à tenir à jour)."""
     root = root or REVISION_DIR
+    espace = "perso" if root == PERSO_DIR else "revision"
     if not root.is_dir():
         return []
     tree = []
@@ -155,9 +182,11 @@ def scan_revision(root=None):
         for ue in sorted(d for d in sem.iterdir() if d.is_dir() and NAME.match(d.name)):
             meta = _read_json(ue / "ue.json")
             ues.append({"id": ue.name, "nom": str(meta.get("nom", ue.name)),
-                        "fiches": _fiches(ue, f"{sem.name}/{ue.name}"), "liens": _liens(meta)})
-        tree.append({"id": sem.name, "nom": str(_read_json(sem / "semestre.json").get("nom", sem.name)),
-                     "fiches": _fiches(sem, sem.name), "ues": ues})
+                        "fiches": _titres(_fiches(ue, f"{sem.name}/{ue.name}"), meta), "liens": _liens(meta),
+                        "attente": _attente(espace, f"{sem.name}/{ue.name}")})
+        smeta = _read_json(sem / "semestre.json")
+        tree.append({"id": sem.name, "nom": str(smeta.get("nom", sem.name)),
+                     "fiches": _titres(_fiches(sem, sem.name), smeta), "ues": ues})
     return tree
 
 
@@ -174,6 +203,259 @@ def fiche_file(chemin):
         rest = chemin[len("perso/"):]
         return PERSO_DIR / f"{rest}.html" if fiche_path_ok(rest) else None
     return REVISION_DIR / f"{chemin}.html" if fiche_path_ok(chemin) else None
+
+
+# ---------------------------------------------------------------------
+# Le crayon des onglets Révision et Perso
+# ---------------------------------------------------------------------
+# Tout passe par edit(espace, {op, ...}) : le serveur est le seul à ranger
+# les dossiers et le catalogue, quel que soit l'appareil. Rien n'est effacé
+# pour de bon : une fiche supprimée part dans data/corbeille/.
+class EditError(ValueError):
+    pass
+
+
+def slug(texte, upper=False):
+    """« Développement perso ! » -> « developpement-perso » (ou en majuscules)."""
+    t = unicodedata.normalize("NFKD", str(texte)).encode("ascii", "ignore").decode()
+    t = re.sub(r"[^A-Za-z0-9]+", "-", t).strip("-")[:40].strip("-")
+    return t.upper() if upper else t.lower()
+
+
+def read_catalogue():
+    c = _read_json(CATALOGUE)
+    c["artefacts"] = [e for e in c.get("artefacts", []) if isinstance(e, dict) and isinstance(e.get("url"), str)]
+    return c
+
+
+def _root(espace):
+    if espace == "perso":
+        return PERSO_DIR
+    if espace == "revision":
+        return REVISION_DIR
+    raise EditError("espace inconnu")
+
+
+def _dossier(root, rel, doit_exister=True):
+    """« CAT » ou « CAT/GROUPE », vérifié, dans l'espace."""
+    parts = str(rel or "").split("/")
+    if not 1 <= len(parts) <= 2 or not all(NAME.match(p) for p in parts):
+        raise EditError("dossier invalide")
+    d = root.joinpath(*parts)
+    if doit_exister and not d.is_dir():
+        raise EditError("dossier introuvable")
+    return d
+
+
+def _fiche(root, chemin):
+    if not fiche_path_ok(str(chemin or "")):
+        raise EditError("chemin invalide")
+    f = root / f"{chemin}.html"
+    if not f.is_file():
+        raise EditError("fiche introuvable")
+    return f
+
+
+def _libre(parent, base):
+    nom, i = base, 2
+    while (parent / nom).exists() or (parent / f"{nom}.html").exists():
+        nom, i = f"{base}-{i}", i + 1
+    return nom
+
+
+def _nom(op):
+    nom = str(op.get("nom") or "").strip()[:80]
+    if not nom:
+        raise EditError("nom vide")
+    return nom
+
+
+def _sur_catalogue(fn):
+    cat = read_catalogue()
+    fn(cat["artefacts"])
+    write_data(cat, CATALOGUE)
+
+
+def edit(espace, op):
+    root = _root(espace)
+    if not isinstance(op, dict):
+        raise EditError("demande invalide")
+    with EDIT_LOCK:
+        return _edit(espace, root, op)
+
+
+def _edit(espace, root, op):
+    kind = op.get("op")
+    if kind == "nouvelle-categorie":
+        nom = _nom(op)
+        ids = [d.name for d in root.iterdir() if d.is_dir()] if root.is_dir() else []
+        nums = [int(m.group(1)) for i in ids if (m := re.match(r"(\d+)-", i))]
+        base = slug(nom, upper=True) or "CATEGORIE"
+        if nums:
+            base = f"{max(nums) + 1}-{base}"
+        d = root / _libre(root, base)
+        d.mkdir(parents=True)
+        write_data({"nom": nom}, d / "semestre.json")
+        return {"categorie": d.name}
+    if kind == "nouveau-groupe":
+        cat = _dossier(root, op.get("categorie"))
+        if "/" in str(op.get("categorie")):
+            raise EditError("catégorie invalide")
+        nom = _nom(op)
+        d = cat / _libre(cat, slug(nom, upper=True) or "GROUPE")
+        d.mkdir()
+        write_data({"nom": nom}, d / "ue.json")
+        return {"groupe": d.name}
+    if kind in ("renommer-groupe", "renommer-categorie"):
+        rel = op.get("categorie") if kind == "renommer-categorie" else f'{op.get("categorie")}/{op.get("groupe")}'
+        d = _dossier(root, rel)
+        f = d / ("semestre.json" if kind == "renommer-categorie" else "ue.json")
+        meta = _read_json(f)
+        meta["nom"] = _nom(op)
+        write_data(meta, f)
+        return {}
+    if kind == "supprimer-groupe":
+        d = _dossier(root, f'{op.get("categorie")}/{op.get("groupe")}')
+        rel = f"{d.parent.name}/{d.name}"
+        if any(d.glob("*.html")) or _liens(_read_json(d / "ue.json")) or _attente(espace, rel) \
+                or any(p for p in d.iterdir() if p.is_dir()):
+            raise EditError("le groupe n'est pas vide")
+        for p in d.iterdir():
+            p.unlink()
+        d.rmdir()
+        return {}
+    if kind == "renommer":
+        f = _fiche(root, op.get("chemin"))
+        _titre_perso(root, f, str(op.get("titre") or "").strip()[:120])
+        return {}
+    if kind == "ajouter":
+        return _ajouter(espace, root, op)
+    if kind == "deplacer":
+        vers = _dossier(root, op.get("vers"))
+        if isinstance(op.get("lien"), dict):
+            lien = _retire_lien(root, op["lien"])
+            if vers.parent == root:
+                raise EditError("un lien va dans un groupe")
+            meta = _read_json(vers / "ue.json")
+            meta["liens"] = _liens(meta) + [lien]
+            write_data(meta, vers / "ue.json")
+            return {}
+        f = _fiche(root, op.get("chemin"))
+        if (vers / f.name).exists():
+            raise EditError("une fiche du même nom est déjà là")
+        ancien, nouveau = str(op["chemin"]), f"{vers.relative_to(root).as_posix()}/{f.stem}"
+        titre = _titre_perso(root, f, None)                 # le titre choisi suit la fiche
+        f.rename(vers / f.name)
+        if titre:
+            _titre_perso(root, vers / f.name, titre)
+        pre = "perso/" if espace == "perso" else ""
+        prog = PROGRESSION_DIR / f"{pre}{ancien}.json"
+        if prog.is_file():
+            (PROGRESSION_DIR / f"{pre}{nouveau}.json").parent.mkdir(parents=True, exist_ok=True)
+            prog.rename(PROGRESSION_DIR / f"{pre}{nouveau}.json")
+        def bouge(arts):
+            for e in arts:
+                if e.get("dest") == f"{espace}/{ancien}":
+                    e["dest"] = f"{espace}/{nouveau}"
+        _sur_catalogue(bouge)
+        return {"chemin": nouveau}
+    if kind == "supprimer":
+        if isinstance(op.get("lien"), dict):
+            _retire_lien(root, op["lien"])
+            return {}
+        if isinstance(op.get("attente"), str):
+            url = op["attente"]
+            _sur_catalogue(lambda arts: arts.__setitem__(slice(None), [
+                e for e in arts if not (e["url"] == url and not e.get("maj") and str(e.get("dest", "")).startswith(espace + "/"))]))
+            return {}
+        f = _fiche(root, op.get("chemin"))
+        chemin = str(op["chemin"])
+        poubelle = CORBEILLE / espace
+        poubelle.mkdir(parents=True, exist_ok=True)
+        f.rename(poubelle / f"{chemin.replace('/', '__')}.{time.strftime('%Y%m%d-%H%M%S')}.html")
+        _sur_catalogue(lambda arts: arts.__setitem__(slice(None), [
+            e for e in arts if e.get("dest") != f"{espace}/{chemin}"]))
+        return {}
+    raise EditError("action inconnue")
+
+
+def _titre_perso(root, f, titre):
+    """Titre choisi d'une fiche, gardé dans ue.json (ou semestre.json).
+    titre=None : le retire et le renvoie ; "" : l'efface ; sinon : l'enregistre."""
+    mf = f.parent / ("semestre.json" if f.parent.parent == root else "ue.json")
+    meta = _read_json(mf)
+    titres = meta.get("titres") if isinstance(meta.get("titres"), dict) else {}
+    ancien = titres.pop(f.stem, None)
+    if titre:
+        titres[f.stem] = titre
+    if titres or "titres" in meta:
+        meta["titres"] = titres
+        write_data(meta, mf)
+    return ancien
+
+
+def _retire_lien(root, lien):
+    d = _dossier(root, lien.get("groupe"))
+    meta = _read_json(d / "ue.json")
+    liens = _liens(meta)
+    reste = [l for l in liens if l["url"] != lien.get("url")]
+    if len(reste) == len(liens):
+        raise EditError("lien introuvable")
+    meta["liens"] = reste
+    write_data(meta, d / "ue.json")
+    return next(l for l in liens if l["url"] == lien.get("url"))
+
+
+def _ajouter(espace, root, op):
+    vers = _dossier(root, op.get("vers"))
+    url = str(op.get("url") or "").strip()
+    titre = str(op.get("titre") or "").strip()[:120]
+    if op.get("mode") == "lien":
+        if not re.match(r"https?://[^\s]+$", url) or vers.parent == root:
+            raise EditError("adresse ou groupe invalide")
+        meta = _read_json(vers / "ue.json")
+        hote = re.sub(r"^www\.", "", url.split("/")[2])
+        meta["liens"] = _liens(meta) + [{"titre": titre or hote, "url": url}]
+        write_data(meta, vers / "ue.json")
+        return {}
+    m = re.match(r"https://claude\.ai/(?:code/)?artifact/(?:[^/?#]*-)?([A-Za-z0-9]{10,40})/?$", url)
+    if not m:
+        raise EditError("une copie demande un lien d'artefact claude.ai")
+    url = f"https://claude.ai/artifact/{m.group(1)}"
+    cat = read_catalogue()
+    if any(e["url"] == url for e in cat["artefacts"]):
+        raise EditError("cet artefact est déjà dans le Portail")
+    nom = _libre(vers, slug(titre) or m.group(1).lower())
+    dest = f"{espace}/{vers.relative_to(root).as_posix()}/{nom}"
+    cat["artefacts"].append({"url": url, "dest": dest, "maj": "", "genre": "?", "titre": titre or nom})
+    write_data(cat, CATALOGUE)
+    return {"dest": dest}
+
+
+def save_copy(d):
+    """Une copie envoyée par la tâche du PC : rangée là où le catalogue l'attend."""
+    if not isinstance(d, dict) or not isinstance(d.get("html"), str) \
+            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d.get("maj"))):
+        raise EditError("copie invalide")
+    with EDIT_LOCK:
+        cat = read_catalogue()
+        e = next((x for x in cat["artefacts"] if x["url"] == d.get("url")), None)
+        if not e:
+            raise EditError("artefact inconnu du catalogue")
+        espace, _, chemin = str(e.get("dest", "")).partition("/")
+        root = _root(espace)
+        if not fiche_path_ok(chemin):
+            raise EditError("destination invalide")
+        f = root / f"{chemin}.html"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f"{f.name}.{threading.get_ident()}.tmp")
+        tmp.write_text(d["html"])
+        os.replace(tmp, f)
+        e["maj"] = d["maj"]
+        if d.get("genre") in ("page", "docs"):
+            e["genre"] = d["genre"]
+        write_data(cat, CATALOGUE)
+        return {"dest": e["dest"]}
 
 
 # ---------------------------------------------------------------------
@@ -261,6 +543,8 @@ class Handler(JsonMixin, SimpleHTTPRequestHandler):
                 return self._send_json(None)
         if self.path == "/api/revision":
             return self._send_json({"fiches": FICHES_URL, "semestres": scan_revision()})
+        if self.path == "/api/catalogue":
+            return self._send_json(read_catalogue())
         if self.path == "/api/perso":
             return self._send_json({"fiches": FICHES_URL + "/perso", "semestres": scan_revision(PERSO_DIR)})
         if self.path.startswith("/api/"):
@@ -268,9 +552,33 @@ class Handler(JsonMixin, SimpleHTTPRequestHandler):
         return super().do_GET()  # fichiers du site
 
     # --- Écriture ---
+    def do_POST(self):
+        """Le crayon des onglets : POST /api/espace/<revision|perso> {op, ...}."""
+        if not self._host_ok():
+            return self.send_error(403)
+        m = re.fullmatch(r"/api/espace/(revision|perso)", self.path)
+        if not m:
+            return self.send_error(404)
+        if self.headers.get("X-Hub") != "1":
+            return self.send_error(403)
+        try:
+            return self._send_json(edit(m.group(1), json.loads(self._body())))
+        except (EditError, ValueError) as e:
+            return self._send_json({"erreur": str(e)}, 400)
+
     def do_PUT(self):
         if not self._host_ok():
             return self.send_error(403)
+        if self.path == "/api/copie":
+            if self.headers.get("X-Hub") != "1":
+                return self.send_error(403)
+            n = int(self.headers.get("Content-Length", "0"))
+            if n > MAX_COPIE:
+                return self.send_error(413)
+            try:
+                return self._send_json(save_copy(json.loads(self.rfile.read(n))))
+            except (EditError, ValueError) as e:
+                return self._send_json({"erreur": str(e)}, 400)
         if self.path != "/api/data":
             return self.send_error(404)
         # En-tête obligatoire : un autre site ne peut pas l'ajouter sans

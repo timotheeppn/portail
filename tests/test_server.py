@@ -213,6 +213,149 @@ class RevisionTests(unittest.TestCase):
                 hs.check_progression(bad)
 
 
+class EditionTests(unittest.TestCase):
+    """Le crayon des onglets Révision et Perso : groupes, ajout, déplacement, suppression."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = Path(self.tmp.name)
+        make_revision(r / "revision")
+        (r / "perso" / "1-PROJETS" / "JARVIS").mkdir(parents=True)
+        (r / "perso" / "1-PROJETS" / "semestre.json").write_text('{"nom": "Projets"}')
+        (r / "perso" / "1-PROJETS" / "JARVIS" / "ue.json").write_text('{"nom": "Jarvis"}')
+        (r / "perso" / "1-PROJETS" / "JARVIS" / "carte.html").write_text(fiche("Carte"))
+        (r / "progression" / "perso" / "1-PROJETS" / "JARVIS").mkdir(parents=True)
+        (r / "progression" / "perso" / "1-PROJETS" / "JARVIS" / "carte.json").write_text('{"k": "1"}')
+        (r / "catalogue.json").write_text(json.dumps({"artefacts": [
+            {"url": "https://claude.ai/artifact/AAA", "dest": "perso/1-PROJETS/JARVIS/carte", "maj": "2026-12-19", "genre": "page"}]}))
+        self.old = (hs.REVISION_DIR, hs.PERSO_DIR, hs.PROGRESSION_DIR, hs.CATALOGUE, hs.CORBEILLE)
+        hs.REVISION_DIR, hs.PERSO_DIR, hs.PROGRESSION_DIR = r / "revision", r / "perso", r / "progression"
+        hs.CATALOGUE, hs.CORBEILLE = r / "catalogue.json", r / "corbeille"
+        self.r = r
+
+    def tearDown(self):
+        hs.REVISION_DIR, hs.PERSO_DIR, hs.PROGRESSION_DIR, hs.CATALOGUE, hs.CORBEILLE = self.old
+        self.tmp.cleanup()
+
+    def cat(self):
+        return json.loads(hs.CATALOGUE.read_text())["artefacts"]
+
+    def test_slug(self):
+        self.assertEqual(hs.slug("Développement perso !", upper=True), "DEVELOPPEMENT-PERSO")
+        self.assertEqual(hs.slug("Carte de Jarvis"), "carte-de-jarvis")
+        self.assertEqual(hs.slug("///"), "")
+
+    def test_new_group_and_category(self):
+        res = hs.edit("perso", {"op": "nouveau-groupe", "categorie": "1-PROJETS", "nom": "Mes idées"})
+        self.assertEqual(res["groupe"], "MES-IDEES")
+        self.assertEqual(json.loads((hs.PERSO_DIR / "1-PROJETS/MES-IDEES/ue.json").read_text())["nom"], "Mes idées")
+        # même nom : un identifiant libre
+        self.assertEqual(hs.edit("perso", {"op": "nouveau-groupe", "categorie": "1-PROJETS", "nom": "Mes idées"})["groupe"], "MES-IDEES-2")
+        res = hs.edit("perso", {"op": "nouvelle-categorie", "nom": "Lectures"})
+        self.assertEqual(res["categorie"], "2-LECTURES")                       # garde l'ordre numéroté
+        self.assertEqual(hs.scan_revision(hs.PERSO_DIR)[1]["nom"], "Lectures")
+
+    def test_rename_group_keeps_links(self):
+        hs.edit("revision", {"op": "renommer-groupe", "categorie": "GI03", "groupe": "LH16", "nom": "Anglais LH16"})
+        ue = json.loads((hs.REVISION_DIR / "GI03/LH16/ue.json").read_text())
+        self.assertEqual(ue["nom"], "Anglais LH16")
+        self.assertEqual(len(ue["liens"]), 2)
+        hs.edit("revision", {"op": "renommer-categorie", "categorie": "GI03", "nom": "GI03 automne"})
+        self.assertEqual(hs.scan_revision(hs.REVISION_DIR)[0]["nom"], "GI03 automne")
+
+    def test_rename_fiche_survives_refresh(self):
+        hs.edit("perso", {"op": "renommer", "chemin": "1-PROJETS/JARVIS/carte", "titre": "Ma carte"})
+        (hs.PERSO_DIR / "1-PROJETS/JARVIS/carte.html").write_text(fiche("Carte v2"))   # copie remise à jour
+        f = hs.scan_revision(hs.PERSO_DIR)[0]["ues"][0]["fiches"][0]
+        self.assertEqual(f["titre"], "Ma carte")
+
+    def test_move_fiche_with_progress_and_catalogue(self):
+        hs.edit("perso", {"op": "nouveau-groupe", "categorie": "1-PROJETS", "nom": "Archive"})
+        hs.edit("perso", {"op": "deplacer", "chemin": "1-PROJETS/JARVIS/carte", "vers": "1-PROJETS/ARCHIVE"})
+        self.assertTrue((hs.PERSO_DIR / "1-PROJETS/ARCHIVE/carte.html").is_file())
+        self.assertFalse((hs.PERSO_DIR / "1-PROJETS/JARVIS/carte.html").exists())
+        self.assertTrue((hs.PROGRESSION_DIR / "perso/1-PROJETS/ARCHIVE/carte.json").is_file())
+        self.assertEqual(self.cat()[0]["dest"], "perso/1-PROJETS/ARCHIVE/carte")
+
+    def test_move_keeps_custom_title(self):
+        hs.edit("perso", {"op": "renommer", "chemin": "1-PROJETS/JARVIS/carte", "titre": "Ma carte"})
+        hs.edit("perso", {"op": "nouveau-groupe", "categorie": "1-PROJETS", "nom": "Archive"})
+        hs.edit("perso", {"op": "deplacer", "chemin": "1-PROJETS/JARVIS/carte", "vers": "1-PROJETS/ARCHIVE"})
+        ues = {u["id"]: u for u in hs.scan_revision(hs.PERSO_DIR)[0]["ues"]}
+        self.assertEqual(ues["ARCHIVE"]["fiches"][0]["titre"], "Ma carte")
+
+    def test_link_without_title_shows_host(self):
+        hs.edit("perso", {"op": "ajouter", "url": "https://vercel.com/", "vers": "1-PROJETS/JARVIS", "mode": "lien"})
+        self.assertEqual(hs.scan_revision(hs.PERSO_DIR)[0]["ues"][0]["liens"][0]["titre"], "vercel.com")
+
+    def test_move_refused(self):
+        for bad in ({"op": "deplacer", "chemin": "1-PROJETS/JARVIS/carte", "vers": "../x"},
+                    {"op": "deplacer", "chemin": "1-PROJETS/JARVIS/absente", "vers": "1-PROJETS"},
+                    {"op": "deplacer", "chemin": "1-PROJETS/JARVIS/carte", "vers": "1-PROJETS/INCONNU"},
+                    {"op": "inconnue"}, {"op": "renommer", "chemin": "../../x", "titre": "t"}):
+            with self.assertRaises(hs.EditError, msg=bad):
+                hs.edit("perso", bad)
+        with self.assertRaises(hs.EditError):
+            hs.edit("ailleurs", {"op": "nouvelle-categorie", "nom": "x"})
+
+    def test_delete_goes_to_bin_and_leaves_catalogue(self):
+        hs.edit("perso", {"op": "supprimer", "chemin": "1-PROJETS/JARVIS/carte"})
+        self.assertFalse((hs.PERSO_DIR / "1-PROJETS/JARVIS/carte.html").exists())
+        self.assertEqual(len(list((hs.CORBEILLE / "perso").glob("*.html"))), 1)
+        self.assertEqual(self.cat(), [])                                    # la mise à jour ne la recrée pas
+
+    def test_add_copy_is_pending_until_copied(self):
+        res = hs.edit("perso", {"op": "ajouter", "url": "https://claude.ai/artifact/BBBBBBBBBBBB",
+                                "vers": "1-PROJETS/JARVIS", "mode": "copie", "titre": "Nouveau plan"})
+        self.assertEqual(res["dest"], "perso/1-PROJETS/JARVIS/nouveau-plan")
+        ue = hs.scan_revision(hs.PERSO_DIR)[0]["ues"][0]
+        self.assertEqual(ue["attente"], [{"titre": "Nouveau plan", "url": "https://claude.ai/artifact/BBBBBBBBBBBB"}])
+        # la tâche envoie la copie : elle devient une fiche
+        hs.save_copy({"url": "https://claude.ai/artifact/BBBBBBBBBBBB", "maj": "2026-12-23", "genre": "docs",
+                      "html": fiche("Nouveau plan")})
+        ue = hs.scan_revision(hs.PERSO_DIR)[0]["ues"][0]
+        self.assertEqual(ue["attente"], [])
+        self.assertIn("1-PROJETS/JARVIS/nouveau-plan", [f["chemin"] for f in ue["fiches"]])
+        self.assertEqual(self.cat()[1]["maj"], "2026-12-23")
+        # déjà dans le catalogue : refusé ; pas claude.ai : refusé en copie
+        with self.assertRaises(hs.EditError):
+            hs.edit("perso", {"op": "ajouter", "url": "https://claude.ai/artifact/BBBBBBBBBBBB", "vers": "1-PROJETS/JARVIS", "mode": "copie"})
+        with self.assertRaises(hs.EditError):
+            hs.edit("perso", {"op": "ajouter", "url": "https://evil.com/x", "vers": "1-PROJETS/JARVIS", "mode": "copie"})
+
+    def test_pending_can_be_removed(self):
+        hs.edit("perso", {"op": "ajouter", "url": "https://claude.ai/artifact/CCCCCCCCCCCC", "vers": "1-PROJETS/JARVIS", "mode": "copie"})
+        hs.edit("perso", {"op": "supprimer", "attente": "https://claude.ai/artifact/CCCCCCCCCCCC"})
+        self.assertEqual(len(self.cat()), 1)
+
+    def test_links_add_move_delete(self):
+        hs.edit("revision", {"op": "ajouter", "url": "https://claude.ai/artifact/D", "vers": "GI03/AI03", "mode": "lien", "titre": "Slides"})
+        ues = {u["id"]: u for u in hs.scan_revision(hs.REVISION_DIR)[0]["ues"]}
+        self.assertEqual(ues["AI03"]["liens"], [{"titre": "Slides", "url": "https://claude.ai/artifact/D"}])
+        hs.edit("revision", {"op": "deplacer", "lien": {"groupe": "GI03/AI03", "url": "https://claude.ai/artifact/D"}, "vers": "GI03/LH16"})
+        ues = {u["id"]: u for u in hs.scan_revision(hs.REVISION_DIR)[0]["ues"]}
+        self.assertEqual(ues["AI03"]["liens"], [])
+        self.assertEqual(ues["LH16"]["liens"][-1]["titre"], "Slides")
+        hs.edit("revision", {"op": "supprimer", "lien": {"groupe": "GI03/LH16", "url": "https://claude.ai/artifact/D"}})
+        self.assertEqual(len(json.loads((hs.REVISION_DIR / "GI03/LH16/ue.json").read_text())["liens"]), 1)  # le lien piégé est nettoyé
+        with self.assertRaises(hs.EditError):     # lien javascript: refusé
+            hs.edit("revision", {"op": "ajouter", "url": "javascript:alert(1)", "vers": "GI03/AI03", "mode": "lien"})
+
+    def test_delete_group_only_if_empty(self):
+        with self.assertRaises(hs.EditError):
+            hs.edit("perso", {"op": "supprimer-groupe", "categorie": "1-PROJETS", "groupe": "JARVIS"})
+        hs.edit("perso", {"op": "nouveau-groupe", "categorie": "1-PROJETS", "nom": "Vide"})
+        hs.edit("perso", {"op": "supprimer-groupe", "categorie": "1-PROJETS", "groupe": "VIDE"})
+        self.assertFalse((hs.PERSO_DIR / "1-PROJETS/VIDE").exists())
+
+    def test_save_copy_refuses_unknown_or_bad(self):
+        for bad in ({"url": "https://claude.ai/artifact/ZZZ", "maj": "2026-12-23", "html": "x"},
+                    {"url": "https://claude.ai/artifact/AAA", "maj": "hier", "html": "x"},
+                    {"url": "https://claude.ai/artifact/AAA", "maj": "2026-12-23"}):
+            with self.assertRaises(hs.EditError, msg=bad):
+                hs.save_copy(bad)
+
+
 class FichesHttpTests(unittest.TestCase):
     """Le serveur des fiches (2e adresse) et l'API Révision du Hub."""
 
@@ -224,6 +367,8 @@ class FichesHttpTests(unittest.TestCase):
         make_revision(root / "perso")
         hs.REVISION_DIR = root / "revision"
         hs.PERSO_DIR = root / "perso"
+        hs.CATALOGUE = root / "catalogue.json"
+        hs.CORBEILLE = root / "corbeille"
         hs.PROGRESSION_DIR = root / "progression"
         hs.DATA_FILE = root / "hub-data.json"
         cls.fiches = ThreadingHTTPServer(("127.0.0.1", 0), hs.FichesHandler)
@@ -315,6 +460,18 @@ class FichesHttpTests(unittest.TestCase):
         self.assertNotIn(b"perso-cle", self.req(self.fport, "/GI03/AI03/a.html")[1])
         self.assertEqual(self.req(self.fport, "/api/progression/perso/GI03/AI03/absente", "PUT",
                                   b"{}", h)[0], 404)
+
+    def test_edit_and_catalogue_http(self):
+        """Le crayon passe par le Hub (pas par l'adresse des fiches), avec X-Hub."""
+        body = json.dumps({"op": "nouveau-groupe", "categorie": "GI03", "nom": "Nouvelle UE"}).encode()
+        self.assertEqual(self.req(self.hport, "/api/espace/revision", "POST", body)[0], 403)        # sans X-Hub
+        h = {"X-Hub": "1", "Content-Type": "application/json"}
+        code, res = self.req(self.hport, "/api/espace/revision", "POST", body, h)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(res)["groupe"], "NOUVELLE-UE")
+        self.assertEqual(self.req(self.hport, "/api/espace/revision", "POST", b'{"op": "x"}', h)[0], 400)
+        self.assertIn(self.req(self.fport, "/api/espace/revision", "POST", body, h)[0], (404, 501))  # pas par les fiches
+        self.assertEqual(self.req(self.hport, "/api/catalogue")[0], 200)
 
     def test_hub_does_not_serve_fiches(self):
         """Les fiches (code écrit par Claude) ne passent jamais par l'adresse du Hub."""

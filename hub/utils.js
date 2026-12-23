@@ -204,6 +204,9 @@
         id: clip(s.id, 40), nom: clip(s.nom, 80) || clip(s.id, 40), fiches: fiches(s.fiches),
         ues: list(s.ues).filter(named).map(u => ({
           id: clip(u.id, 40), nom: clip(u.nom, 80) || clip(u.id, 40), fiches: fiches(u.fiches), liens: liens(u.liens),
+          // Ajoutés avec le crayon, pas encore copiés : seulement des artefacts claude.ai
+          attente: list(u.attente).filter(a => /^https:\/\/claude\.ai\//.test(String(a.url)))
+            .map(a => ({ titre: clip(a.titre, 120) || "Artefact", url: String(a.url) })),
         })),
       })),
     };

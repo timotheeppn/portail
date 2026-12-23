@@ -355,7 +355,8 @@ $("#foot").textContent = FOOT_NORMAL;
 function setEditing(on) {
   document.body.classList.toggle("editing", on);
   $("#editBtn").setAttribute("aria-pressed", String(on));
-  $("#foot").textContent = on ? FOOT_EDIT : FOOT_NORMAL;
+  const sp = view !== "sites" && SPACES[view];          // onglet de fiches : son propre texte (§11)
+  $("#foot").textContent = sp ? (on ? sp.footEdit : sp.foot) : (on ? FOOT_EDIT : FOOT_NORMAL);
 }
 $("#editBtn").addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
 
@@ -560,16 +561,18 @@ const SPACES = {
   revision: {
     id: "revision", api: "/api/revision", demo: "demo/revision.json", hash: "fiche", last: "hub-derniere-fiche",
     label: "Révision", recherche: "Rechercher une fiche ou une UE", vide: "Aucune fiche trouvée.",
-    genre: "Fiche de révision", tout: "Tout le semestre", titreUe: ue => `${ue.id} · ${ue.nom}`,
+    genre: "Fiche de révision", tout: "Tout le semestre", titreUe: ue => `${ue.id} · ${ue.nom}`, parties: true,
     foot: "Ta progression dans chaque fiche est gardée sur le serveur : tu la retrouves sur le PC et l'iPad.",
-    tree: null,
+    footEdit: "Mode édition : clique sur une fiche pour la renommer, la déplacer ou la supprimer. Re-clique sur le crayon pour terminer.",
+    tree: null, editable: false,
   },
   perso: {
     id: "perso", api: "/api/perso", demo: null, hash: "perso", last: "hub-dernier-perso",
     label: "Perso", recherche: "Rechercher un document ou un projet", vide: "Aucun document trouvé.",
-    genre: "Document", tout: "Divers", titreUe: ue => ue.nom,
+    genre: "Document", tout: "Divers", titreUe: ue => ue.nom, parties: false,  // une seule mosaïque de cartes
     foot: "Tes artefacts Claude, copiés ici et remis à jour quand ils changent sur claude.ai.",
-    tree: null,
+    footEdit: "Mode édition : clique sur un document pour le renommer, le déplacer ou le supprimer. Re-clique sur le crayon pour terminer.",
+    tree: null, editable: false,
   },
 };
 const ORDER = ["sites", "revision", "perso"];
@@ -599,7 +602,8 @@ function setView(v) {
   }
   for (const t of ORDER) $(TAB_ID[t]).setAttribute("aria-selected", String(view === t));
   const sp = SPACES[view];
-  if (sp) setEditing(false);
+  if (before !== view) setEditing(false);
+  document.body.classList.toggle("lecture-seule", !!sp && !sp.editable);
   search.placeholder = sp ? sp.recherche : "Rechercher un site";
   search.setAttribute("aria-label", sp ? sp.recherche : "Rechercher un site");
   $("#foot").textContent = sp ? sp.foot : FOOT_NORMAL;
@@ -696,13 +700,25 @@ function ficheCell(sp, f, ue, showUe) {
   const ico = el("div", "ico", ue ? ue.id.slice(0, 4) : "★");
   ico.setAttribute("aria-hidden", "true");
   a.append(ico, txt);
-  a.addEventListener("click", () => { openedHere = true; });
+  a.addEventListener("click", e => {
+    if (editingSpace()) { e.preventDefault(); openItem(sp, { kind: "fiche", f }); }
+    else openedHere = true;
+  });
   cell.append(a);
   return cell;
 }
 
+/** Tuile d'un artefact ajouté avec le crayon, pas encore copié : il s'ouvre sur claude.ai. */
+function attenteCell(sp, a, groupe) {
+  const cell = lienCell({ titre: a.titre, url: a.url }, null, sp, groupe, true);
+  cell.querySelector(".sub").textContent = "Copie à venir · claude.ai ↗";
+  cell.querySelector(".ico").textContent = "…";
+  cell.classList.add("attente");
+  return cell;
+}
+
 /** Tuile d'un lien (ex. artefact Docs ou Design, qui s'ouvre sur claude.ai). */
-function lienCell(l, ue) {
+function lienCell(l, ue, sp, groupe, attente) {
   const cell = el("div", "cell");
   cell.dataset.q = U.ficheText({ titre: l.titre, resume: U.hostOf(l.url) }, ue);
   const a = el("a", "tile");
@@ -714,6 +730,9 @@ function lienCell(l, ue) {
   const ico = el("div", "ico", "↗");
   ico.setAttribute("aria-hidden", "true");
   a.append(ico, txt);
+  a.addEventListener("click", e => {
+    if (sp && editingSpace()) { e.preventDefault(); openItem(sp, { kind: attente ? "attente" : "lien", l, groupe }); }
+  });
   cell.append(a);
   return cell;
 }
@@ -740,12 +759,33 @@ function renderSpace(sp) {
     s.classList.add("resume");
     root.append(s);
   }
+  // Révision : un titre par semestre. Perso : toutes les cartes à la suite,
+  // sur toute la largeur, comme les sites (une grosse carte en prend deux).
+  if (sp.editable) root.append(spaceBar(sp));
+  let n = 0;
   sp.tree.semestres.forEach(sem => {
-    root.append(el("p", "semtitle", sem.nom));
-    if (sem.fiches.length) root.append(revSection(sp.tout, "tools", sem.fiches.map(f => ficheCell(sp, f, null))));
-    sem.ues.forEach((ue, i) => {
-      const cells = [...ue.fiches.map(f => ficheCell(sp, f, ue)), ...ue.liens.map(l => lienCell(l, ue))];
-      if (cells.length) root.append(revSection(sp.titreUe(ue), U.COLORS[i % U.COLORS.length], cells));
+    if (sp.parties) {
+      const t = el("p", "semtitle", sem.nom);
+      if (sp.editable) {
+        const tools = el("span", "edit-only");
+        tools.style.display = "inline-flex";
+        tools.append(button("secbtn", "✎", `Renommer ${sem.nom}`, () => openGroup(sp, { categorie: sem.id, nom: sem.nom, seule: true })));
+        t.append(" ", tools);
+      }
+      root.append(t);
+      n = 0;
+    }
+    if (sem.fiches.length) root.append(revSection(sp.parties ? sp.tout : sem.nom, "tools", sem.fiches.map(f => ficheCell(sp, f, null))));
+    sem.ues.forEach(ue => {
+      const groupe = `${sem.id}/${ue.id}`;
+      const cells = [...ue.fiches.map(f => ficheCell(sp, f, ue)), ...ue.liens.map(l => lienCell(l, ue, sp, groupe)),
+                     ...ue.attente.map(a => attenteCell(sp, a, groupe))];
+      if (!cells.length && !sp.editable) return;
+      const s = revSection(sp.titreUe(ue), U.COLORS[n++ % U.COLORS.length], cells);
+      if (!cells.length) s.classList.add("edit-only");             // groupe vide : visible seulement en édition
+      if (!sp.parties && cells.length > 4) s.classList.add("large");
+      if (sp.editable) groupTools(sp, s, sem, ue, groupe);
+      root.append(s);
     });
   });
   if (view === sp.id) filterSpace();
@@ -858,6 +898,7 @@ async function loadSpace(sp) {
   const t = d && U.validateRevision(d);
   if (!t || !t.base || !t.semestres.some(s => s.fiches.length || s.ues.some(u => u.fiches.length || u.liens.length))) return;
   sp.tree = t;
+  sp.editable = !demo;
   if (demo) sp.foot = "Démo : des fiches d'exemple. Chez toi, ce sont tes fiches, et ta progression est gardée sur ton serveur.";
   $(TAB_ID[sp.id]).hidden = false;
   document.body.classList.add("has-tabs");
@@ -869,4 +910,189 @@ Promise.all(Object.values(SPACES).map(loadSpace)).then(() => {
   const m = location.hash.match(HASH);
   setView(m && spaceOfHash(m[1])?.tree ? spaceOfHash(m[1]).id : store.get(TAB_KEY));
   onHash();
+});
+
+/* ---------- 12. Crayon des onglets Révision et Perso ------------------
+ * Le crayon sert aussi dans ces onglets : ajouter un artefact (copie remise
+ * à jour toute seule) ou un lien, renommer, déplacer d'un groupe à l'autre,
+ * supprimer (la fiche part dans la corbeille du serveur), créer un groupe
+ * ou une catégorie. Tout passe par le serveur (POST /api/espace/<onglet>),
+ * qui range les dossiers : le changement se voit sur tous les appareils.
+ * La copie d'un nouvel artefact arrive avec la mise à jour suivante
+ * (tâche planifiée du PC, scripts/maj-perso.py) : en attendant, sa tuile
+ * ouvre l'original sur claude.ai. Pas de crayon dans la démo (vitrine).
+ */
+const editingSpace = () => document.body.classList.contains("editing") && view !== "sites" && SPACES[view]?.editable;
+
+async function editSpace(sp, op) {
+  try {
+    const r = await fetch(`/api/espace/${sp.id}`, {
+      method: "POST", body: JSON.stringify(op),
+      headers: { "X-Hub": "1", "Content-Type": "application/json" },
+    });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok) return { erreur: res.erreur || "Le serveur a refusé ce changement." };
+    await reloadSpace(sp);
+    return res;
+  } catch (e) { return { erreur: "Serveur injoignable : rien n'a changé." }; }
+}
+
+async function reloadSpace(sp) {
+  const t = U.validateRevision(await fetchJson(sp.api));
+  if (t && t.base) { sp.tree = t; renderSpace(sp); }
+}
+
+/** Les groupes d'un espace, pour les listes « Groupe » (et les catégories si fiches au niveau du semestre). */
+function groupOptions(sp, select, current, withCategories) {
+  select.textContent = "";
+  sp.tree.semestres.forEach(sem => {
+    const g = el("optgroup");
+    g.label = sem.nom;
+    if (withCategories) g.append(new Option(`${sem.nom} (tout le semestre)`, sem.id));
+    sem.ues.forEach(ue => g.append(new Option(sp.titreUe(ue), `${sem.id}/${ue.id}`)));
+    select.append(g);
+  });
+  if (current) select.value = current;
+}
+
+/** Barre d'outils en haut de l'onglet, en mode édition. */
+function spaceBar(sp) {
+  const bar = el("div", "edit-only spacebar");
+  bar.append(
+    button("btn primary", "+ Ajouter", "Ajouter un artefact ou un lien", () => openAdd(sp, null)),
+    button("btn", "+ Nouveau groupe", "Créer un groupe", () => openGroup(sp, null)),
+    el("p", null, "Une copie d'artefact arrive à la prochaine mise à jour (toutes les 3 h en journée, quand le PC est allumé)."),
+  );
+  return bar;
+}
+
+/** Boutons d'un groupe : ajouter, renommer, supprimer (s'il est vide). */
+function groupTools(sp, section, sem, ue, groupe) {
+  const tools = el("span", "edit-only");
+  tools.append(
+    button("secbtn", "＋", `Ajouter dans ${ue.nom}`, () => openAdd(sp, groupe)),
+    button("secbtn", "✎", `Renommer ${ue.nom}`, () => openGroup(sp, { categorie: sem.id, groupe: ue.id, nom: ue.nom })),
+    button("secbtn", "🗑", `Supprimer le groupe ${ue.nom}`, async () => {
+      if (!confirm(`Supprimer le groupe « ${ue.nom} » ? (il doit être vide)`)) return;
+      const r = await editSpace(sp, { op: "supprimer-groupe", categorie: sem.id, groupe: ue.id });
+      if (r.erreur) alert(r.erreur === "le groupe n'est pas vide" ? "Ce groupe n'est pas vide : déplace ou supprime d'abord ce qu'il contient." : r.erreur);
+    }),
+  );
+  section.querySelector(".sechead").append(tools);
+}
+
+/* --- Fenêtre « élément » : renommer, déplacer, supprimer --- */
+let itemCtx = null;
+
+function openItem(sp, item) {
+  itemCtx = { sp, item };
+  const form = $("#itemForm"), f = item.f;
+  const groupe = f ? f.chemin.split("/").slice(0, -1).join("/") : item.groupe;
+  $("#itemTitle").textContent = f ? f.titre : (item.l.titre || "Lien");
+  $("#itemTitreLabel").hidden = !f;
+  $("#itemVersLabel").hidden = item.kind === "attente";
+  form.elements.titre.value = f ? f.titre : "";
+  groupOptions(sp, form.elements.vers, groupe, !!f && sp.parties);
+  $("#itemNote").textContent = item.kind === "attente"
+    ? "Cet artefact sera copié à la prochaine mise à jour. Tu peux seulement l'enlever."
+    : f?.source ? "Copie d'un artefact : elle reste remise à jour, même renommée ou déplacée." : "";
+  $("#itemError").textContent = "";
+  $("#itemDlg").showModal();
+}
+
+$("#itemForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const { sp, item } = itemCtx, form = e.target, f = item.f;
+  const vers = form.elements.vers.value;
+  const avant = f ? f.chemin.split("/").slice(0, -1).join("/") : item.groupe;
+  let r = {};
+  if (f && form.elements.titre.value.trim() !== f.titre)
+    r = await editSpace(sp, { op: "renommer", chemin: f.chemin, titre: form.elements.titre.value });
+  if (!r.erreur && item.kind !== "attente" && vers && vers !== avant)
+    r = await editSpace(sp, f ? { op: "deplacer", chemin: f.chemin, vers }
+                              : { op: "deplacer", lien: { groupe: item.groupe, url: item.l.url }, vers });
+  if (r.erreur) { $("#itemError").textContent = r.erreur; return; }
+  $("#itemDlg").close();
+});
+
+$("#itemDelete").addEventListener("click", async () => {
+  const { sp, item } = itemCtx;
+  const nom = item.f ? item.f.titre : item.l.titre;
+  if (!confirm(`Supprimer « ${nom} » ?` + (item.f ? " (elle part dans la corbeille du serveur)" : ""))) return;
+  const r = await editSpace(sp, item.f ? { op: "supprimer", chemin: item.f.chemin }
+    : item.kind === "attente" ? { op: "supprimer", attente: item.l.url }
+    : { op: "supprimer", lien: { groupe: item.groupe, url: item.l.url } });
+  if (r.erreur) { $("#itemError").textContent = r.erreur; return; }
+  $("#itemDlg").close();
+});
+
+/* --- Fenêtre « ajouter » --- */
+let addCtx = null;
+
+function openAdd(sp, groupe) {
+  addCtx = sp;
+  const form = $("#addForm");
+  form.reset();
+  groupOptions(sp, form.elements.vers, groupe, false);
+  if (!form.elements.vers.options.length) { alert("Crée d'abord un groupe."); return; }
+  $("#addError").textContent = "";
+  $("#addDlg").showModal();
+  form.elements.url.focus();
+}
+
+$("#addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target;
+  const url = U.normalizeUrl(form.elements.url.value);
+  if (!url || url === "#") { $("#addError").textContent = "Adresse invalide."; return; }
+  const mode = form.elements.mode.value;
+  if (mode === "copie" && !/^https:\/\/claude\.ai\//.test(url)) {
+    $("#addError").textContent = "Une copie demande un lien d'artefact claude.ai. Pour un autre site, choisis « Simple lien ».";
+    return;
+  }
+  const r = await editSpace(addCtx, { op: "ajouter", url, mode, titre: form.elements.titre.value, vers: form.elements.vers.value });
+  if (r.erreur) { $("#addError").textContent = r.erreur; return; }
+  $("#addDlg").close();
+});
+
+/* --- Fenêtre « groupe » : créer, renommer (groupe ou catégorie) --- */
+let grpCtx = null;
+
+function openGroup(sp, g) {
+  grpCtx = { sp, g };
+  const form = $("#grpForm"), sel = form.elements.categorie;
+  form.reset();
+  $("#grpTitle").textContent = g ? (g.seule ? "Renommer la catégorie" : "Renommer le groupe") : "Nouveau groupe";
+  form.elements.nom.value = g ? g.nom : "";
+  $("#grpCatLabel").hidden = !!g;
+  $("#grpNewLabel").hidden = true;
+  sel.textContent = "";
+  sp.tree.semestres.forEach(sem => sel.append(new Option(sem.nom, sem.id)));
+  sel.append(new Option("+ Nouvelle catégorie…", "__nouvelle"));
+  $("#grpError").textContent = "";
+  $("#grpDlg").showModal();
+  form.elements.nom.focus();
+}
+
+$("#grpForm").elements.categorie.addEventListener("change", e => {
+  $("#grpNewLabel").hidden = e.target.value !== "__nouvelle";
+});
+
+$("#grpForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const { sp, g } = grpCtx, form = e.target, nom = form.elements.nom.value.trim();
+  let r;
+  if (g?.seule) r = await editSpace(sp, { op: "renommer-categorie", categorie: g.categorie, nom });
+  else if (g) r = await editSpace(sp, { op: "renommer-groupe", categorie: g.categorie, groupe: g.groupe, nom });
+  else {
+    let categorie = form.elements.categorie.value;
+    if (categorie === "__nouvelle") {
+      const c = await editSpace(sp, { op: "nouvelle-categorie", nom: form.elements.nouvelle.value.trim() || "Divers" });
+      if (c.erreur) { $("#grpError").textContent = c.erreur; return; }
+      categorie = c.categorie;
+    }
+    r = await editSpace(sp, { op: "nouveau-groupe", categorie, nom });
+  }
+  if (r.erreur) { $("#grpError").textContent = r.erreur; return; }
+  $("#grpDlg").close();
 });

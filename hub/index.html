@@ -178,6 +178,57 @@
   </form>
 </dialog>
 
+<!-- Crayon des onglets Révision et Perso (app.js §12) : un élément -->
+<dialog id="itemDlg" aria-labelledby="itemTitle">
+  <form method="dialog" id="itemForm">
+    <h3 id="itemTitle">Élément</h3>
+    <label id="itemTitreLabel">Titre affiché<input name="titre" maxlength="120"></label>
+    <label id="itemVersLabel">Groupe<select name="vers"></select></label>
+    <p class="note" id="itemNote"></p>
+    <p class="error" id="itemError" role="alert"></p>
+    <div class="actions">
+      <button class="btn danger" type="button" id="itemDelete">Supprimer</button>
+      <button class="btn" type="button" data-close>Annuler</button>
+      <button class="btn primary" value="ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Ajouter un artefact (copie) ou un lien dans un groupe -->
+<dialog id="addDlg" aria-labelledby="addTitle">
+  <form method="dialog" id="addForm">
+    <h3 id="addTitle">Ajouter</h3>
+    <label>Lien de l'artefact (claude.ai) ou d'une page<input name="url" inputmode="url" autocomplete="off" spellcheck="false" required maxlength="2000" placeholder="https://claude.ai/artifact/…"></label>
+    <label>Titre (facultatif)<input name="titre" maxlength="120"></label>
+    <fieldset class="choix">
+      <legend>Comment l'ajouter</legend>
+      <label class="radio"><input type="radio" name="mode" value="copie" checked> Copie, remise à jour toute seule <small>(un artefact claude.ai ; elle arrive à la prochaine mise à jour)</small></label>
+      <label class="radio"><input type="radio" name="mode" value="lien"> Simple lien <small>(un Design, un site, une page)</small></label>
+    </fieldset>
+    <label>Groupe<select name="vers"></select></label>
+    <p class="error" id="addError" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Annuler</button>
+      <button class="btn primary" value="ok">Ajouter</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Créer ou renommer un groupe -->
+<dialog id="grpDlg" aria-labelledby="grpTitle">
+  <form method="dialog" id="grpForm">
+    <h3 id="grpTitle">Groupe</h3>
+    <label>Nom<input name="nom" required maxlength="80"></label>
+    <label id="grpCatLabel">Catégorie<select name="categorie"></select></label>
+    <label id="grpNewLabel" hidden>Nom de la nouvelle catégorie<input name="nouvelle" maxlength="80"></label>
+    <p class="error" id="grpError" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Annuler</button>
+      <button class="btn primary" value="ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- L'ordre compte : les données et les outils avant le programme. -->
 <script src="sites.js"></script>
 <script src="utils.js"></script>

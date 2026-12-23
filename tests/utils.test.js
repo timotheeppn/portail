@@ -431,3 +431,31 @@ test("lien glissé : chaque section accepte un lien et ouvre la fenêtre remplie
   assert.match(js, /openSite\(si, -1, link\)/);
   assert.match(read("style.css"), /section\.drop \{/);
 });
+
+test("Perso : une seule mosaïque de cartes (pas de parties), grosses cartes sur deux colonnes", () => {
+  const app = read("app.js"), css = read("style.css");
+  assert.match(app, /titreUe: ue => ue\.nom, parties: false/);
+  assert.match(app, /if \(sp\.parties\) \{\s*const t = el\("p", "semtitle"/);
+  assert.match(css, /#perso \{[^}]*grid-auto-flow: row dense/);
+  assert.match(css, /#perso > section\.large \{ grid-column: span 2; \}|#perso > section\.large(, [^{]*)? \{ grid-column: span 2/);
+});
+
+/* ---------- Crayon des onglets Révision et Perso ---------------------- */
+
+test("validateRevision : les copies à venir (claude.ai seulement) sont gardées", () => {
+  const r = U.validateRevision({ fiches: "https://h", semestres: [{ id: "S", ues: [{ id: "U",
+    attente: [{ titre: "Plan", url: "https://claude.ai/artifact/abc" }, { titre: "piège", url: "javascript:alert(1)" },
+              { titre: "ailleurs", url: "https://evil.com/x" }] }] }] });
+  assert.deepEqual(r.semestres[0].ues[0].attente, [{ titre: "Plan", url: "https://claude.ai/artifact/abc" }]);
+  assert.deepEqual(U.validateRevision({ fiches: "https://h", semestres: [{ id: "S", ues: [{ id: "U" }] }] }).semestres[0].ues[0].attente, []);
+});
+
+test("crayon des onglets : passe par l'API du serveur, jamais en démo", () => {
+  const app = read("app.js"), html = read("index.html"), css = read("style.css");
+  assert.match(app, /fetch\(`\/api\/espace\/\$\{sp\.id\}`, \{\s*method: "POST"/);
+  assert.match(app, /"X-Hub": "1"/);
+  assert.match(app, /sp\.editable = !demo/);
+  assert.match(css, /body\.lecture-seule #editBtn \{ display: none/);
+  for (const id of ["itemDlg", "addDlg", "grpDlg"]) assert.match(html, new RegExp(`<dialog id="${id}"`), id);
+  assert.match(html, /name="mode" value="copie" checked/);
+});

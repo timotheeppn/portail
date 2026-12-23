@@ -189,7 +189,7 @@ def docx_en_html(donnees: bytes):
             continue
         m = re.match(r"Heading(\d)$", style)
         if style == "Title" or (m and m.group(1) == "1" and not titre):
-            titre = titre or re.sub("<[^>]+>", "", texte)
+            titre = titre or html.unescape(re.sub("<[^>]+>", "", texte))
             corps.append(f"<h1>{texte}</h1>")
         elif m:
             n = min(int(m.group(1)) + (0 if titre else 1), 6)
@@ -259,6 +259,7 @@ def main():
     ap.add_argument("--source", required=True, help="adresse de l'artefact sur claude.ai")
     ap.add_argument("--maj", required=True, help="date de mise à jour de l'artefact (AAAA-MM-JJ)")
     ap.add_argument("--titre", default="", help="titre, si le document n'en a pas")
+    ap.add_argument("--vers", type=Path, help="écrire la page dans ce fichier, sans toucher à data/ (pour scripts/maj-perso.py)")
     a = ap.parse_args()
 
     parts = a.destination.split("/")
@@ -284,6 +285,10 @@ def main():
         page = ajoute_en_tete(page, balises(a.source, a.maj, resume))
         genre = "docs"
 
+    if a.vers:
+        a.vers.write_text(page, encoding="utf-8")
+        print(genre)
+        return
     dest = DATA / f"{a.destination}.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(page, encoding="utf-8")
